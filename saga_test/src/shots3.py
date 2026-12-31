@@ -66,7 +66,7 @@ class S05(Road):
     def extra(s,S): bridge(s.M,0.,False); roadmesh('r9',75.2,900,s.M); all_fg()
     def fx(s,im,fg,f,ca,cb):
         m=1-np.clip(fg,0,1); vc=lambda k:Cam(PANO,k.rot,k.lens); a,b=vc(ca),vc(cb); traffic(im,vc(s.cm),f,mask=m,gain=.7); t=1.2+f/24.; im+=dragon_layer(vc(s.cm),a,b,PANO,t,s.shutter/24.,2.2,mask=m,fog=TF,minr=.58)
-        P,v,al,q=s.spray(f,700); d=s.shutter/2; splat(im,P-v*.5*d,P+v*.5*d,np.where((q<.5)[:,None],TAIL*.30,HEAD*.16)*(al**2.2)[:,None],.0036,ca,cb,minr=.5,gain=3.)
+        P,v,al,q=s.spray(f,3200); d=s.shutter/2; cp=np.array(s.camf(f)['loc']); dc=np.linalg.norm(P-cp,axis=1); al=al*np.clip((dc-2.6)/2.,0,1); splat(im,P-v*.5*d,P+v*.5*d,np.where((q<.5)[:,None],TAIL*.30,HEAD*.16)*(al**2.2)[:,None],.0030,ca,cb,minr=.5,gain=.62)
         return glow(im,s.cm,s.B(f,(-1.03,0,1.03)),TAIL,.12,.30)
     def finishk(s,f): return dict(exp=1.66,bloom=.19,contrast=1.17)
 class S30(Shot):

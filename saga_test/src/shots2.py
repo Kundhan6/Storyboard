@@ -60,7 +60,7 @@ class S08(Shot):
 class S09(Shot):
     """the second screen. now the bridge listens to him: it opens as a drawing"""
     n=40; fstop=4.; noplate=True; ratio=1.5
-    def camf(s,f): t=np.array([.0+.02*f/44,.062,0]); loc=t+np.array([.16-.06*f/44,-.20,.60-.07*f/44]); return dict(loc=loc,tar=t,lens=42.,up=(0,1.,0),roll=-.07+.04*f/44,focus=float(np.linalg.norm(loc-t)))
+    def camf(s,f): t=np.array([-.004+.012*f/44,.040,0]); loc=t+np.array([.16-.06*f/44,-.20,.60-.07*f/44]); return dict(loc=loc,tar=t,lens=42.,up=(0,1.,0),roll=-.07+.04*f/44,focus=float(np.linalg.norm(loc-t)))
     def comp(s,_,__,f):
         im=np.zeros((FH,FW,3)); a,b=s.shut(f); crt(im,f); go=ease(6,38,f); ang=math.radians(26)*go; W=.0011; red=np.array([1.,.04,.014]); wh=COLD; g=np.arange(-.9,.9,.06)
         segs(im,a,np.stack([g,np.full(len(g),-.5),g*0],1),np.stack([g,np.full(len(g),.6),g*0],1),SCR*.05,.0005); segs(im,a,np.stack([np.full(len(g),-.9),g,g*0],1),np.stack([np.full(len(g),.9),g,g*0],1),SCR*.05,.0005)
