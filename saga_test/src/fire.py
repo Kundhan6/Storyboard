@@ -22,7 +22,7 @@ def _march(L,loc,R,fp,W,H,x0,y0,x1,y1,st,C,rad,heat,dens,seed,rise,steps,octv,fr
                 ox=C[k,0]-loc[0];oy=C[k,1]-loc[1];oz=C[k,2]-loc[2]; b=ox*d0+oy*d1+oz*d2; c=ox*ox+oy*oy+oz*oz-b*b; r2=(rad[k]*1.25)**2
                 if c<r2: s=math.sqrt(r2-c); tn=min(tn,b-s); tf=max(tf,b+s)
             if tf<=.05: out[j,i,3]=1.; continue
-            tn=max(tn,.05); dt=(tf-tn)/steps; T=1.; cr=0.;cg=0.;cb=0.; jit=((px*73+py*151)%97)/97.
+            tn=max(tn,.05); dt=(tf-tn)/steps; T=1.; cr=0.;cg=0.;cb=0.; jj=.06711056*px+.00583715*py; jj=52.9829189*(jj-math.floor(jj)); jit=jj-math.floor(jj)
             for s in range(steps):
                 t=tn+(s+jit)*dt; x=loc[0]+d0*t;y=loc[1]+d1*t;z=loc[2]+d2*t; D=0.;Ht=0.
                 for k in range(n):
@@ -45,5 +45,5 @@ def fire(im,cam,C,rad,heat,dens,seed,rise,mask=None,st=2,steps=36,octv=4,frq=2.1
     if x1<=x0+2 or y1<=y0+2: return im
     dens=dens/rad*3.2
     o=_march(LAT,cam.loc,cam.rot,cam.fp,cam.W,cam.H,x0,y0,x1,y1,st,C,rad,heat,dens,seed,rise,steps,octv,frq,np.array(lightdir,float),np.array(amb,float),np.array(sunc,float)); h,w=y1-y0+1,x1-x0+1
-    if st>1: o=cv2.resize(o,(o.shape[1]*st,o.shape[0]*st),interpolation=cv2.INTER_CUBIC)[:h,:w]; h,w=o.shape[:2]; o[...,:3]=np.maximum(o[...,:3],0); o[...,3]=np.clip(o[...,3],0,1)
+    if st>1: o=cv2.resize(o,(o.shape[1]*st,o.shape[0]*st),interpolation=cv2.INTER_CUBIC)[:h,:w]; o=cv2.GaussianBlur(o,(0,0),st*.62); h,w=o.shape[:2]; o[...,:3]=np.maximum(o[...,:3],0); o[...,3]=np.clip(o[...,3],0,1)
     m=mask[y0:y0+h,x0:x0+w,None] if mask is not None else 1.; T=1-(1-o[...,3:])*m*(.25+.75*fogt); im[y0:y0+h,x0:x0+w]=im[y0:y0+h,x0:x0+w]*T+o[...,:3]*m*gain*fogt; return im

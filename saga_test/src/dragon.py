@@ -67,7 +67,7 @@ class Dragon:
             for j in range(m): t=j/(m-1); ah(HL*.99,y,-t*2.0,0,ICE*.8,.13,1.3); ah(HL*.92,y,t*1.8,1,ICE*.8,.13,1.2)
         # nostrils, brow, crest lines
         for sg in(-1,1):
-            a=np.linspace(0,2*np.pi,16); ah(HL*(.93+.028*np.cos(a)),sg*(W(.93)*.55+.75*np.sin(a)),H(.93)*1.03,0,HOT,.15,1.6)
+            a=np.linspace(0,2*np.pi,16); ah(HL*(.93+.028*np.cos(a)),sg*(W(.93)*.55+.75*np.sin(a)),H(.93)*1.03,0,RED,.15,.45)
             u=np.linspace(.22,.66,44); br=np.exp(-((u-.42)/.12)**2); ah(u*HL,sg*W(u)*(.72-.12*(u-.4)),H(u)*(.80+.28*br),0,HOT,.18,2.0); ah(u*HL,sg*W(u)*(.66-.12*(u-.4)),H(u)*(.86+.28*br),0,HOT,.16,1.4)
             for k in range(3): u=np.linspace(.02,.60-.1*k,46); ah(u*HL,sg*W(u)*(.90-.02*k),H(u)*(.20+.13*k)+.4*np.sin(u*16+k),0,RED if k else HOT,.15,1.1)
         s.head=np.vstack(Hd)
@@ -115,4 +115,4 @@ def shade(P,nr,eye,back=.10,rim=.25):
 def path(P,step=2.):
     """dense, smooth polyline through control points"""
     from scipy.interpolate import CubicSpline
-    P=np.asarray(P,float); d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1)**.7)]; cs=CubicSpline(d,P); q=cs(np.linspace(0,d[-1],1500)); L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; x=np.arange(0,L[-1],step); return np.stack([np.interp(x,L,q[:,k]) for k in range(3)],1)
+    P=np.asarray(P,float); d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1)**.7)]; cs=CubicSpline(d,P); q=cs(np.linspace(0,d[-1],4000)); L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; x=np.arange(0,L[-1],step); return np.stack([np.interp(x,L,q[:,k]) for k in range(3)],1)

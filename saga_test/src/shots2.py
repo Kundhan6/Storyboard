@@ -39,22 +39,30 @@ def crt(im,f,k=1.,seed=3):
     """monitor glass: faint smear, dust, a slow refresh bar"""
     H,W=im.shape[:2]; r=RNG(seed); base=np.array([.0045,.0085,.0150]); y=np.arange(H)[:,None]; bar=1+.10*np.sin((y/H*1.3-f*.021)*6.283); im+=base*bar[...,None]*k; return im
 class S08(Shot):
-    """macro on the monitor. the red runs from tail to head, dot by dot"""
-    n=92; fstop=5.6; noplate=True; ratio=1.5
-    def front(s,f): return 330-372*ease(2,86,f)**.92
+    """macro on the monitor. the lock on the tail breaks, then the red runs from tail to head, dot by dot"""
+    T0=17; n=109; fstop=5.6; noplate=True; ratio=1.5
+    def front(s,f): return 334-376*ease(0,86,f-s.T0)**.92
     def camf(s,f):
-        X=xray(); fr=max(s.front(f)*.86+22,-6); p=X.spine(max(fr,0))+np.array([max(-fr,0)*X.sc+.02,-.005+.035*ease(50,90,f),0]); z=.44+.33*ease(44,92,f); loc=p+np.array([-.16+.10*f/92,-.21+.07*f/92,z]); return dict(loc=loc,tar=p+np.array([.03+.05*ease(40,92,f),.012,0]),lens=58.,up=(0,1.,0),roll=.16-.13*f/92,focus=float(np.linalg.norm(loc-p)))
+        X=xray(); d0=.012*(1-min(f/s.T0,1.)); fr=max(s.front(f)*.86+22,-6)+18.*(1-ease(-6,22,f-s.T0)); f=max(f-s.T0,0.); p=X.spine(max(fr,0))+np.array([max(-fr,0)*X.sc+.02,-.005+.035*ease(50,90,f),0]); z=.44+.33*ease(44,92,f); loc=p+np.array([-.16+.10*f/92-d0,-.21+.07*f/92-d0,z]); return dict(loc=loc,tar=p+np.array([.03+.05*ease(40,92,f),.012,0]),lens=58.,up=(0,1.,0),roll=.16-.13*f/92,focus=float(np.linalg.norm(loc-p)))
+    def lock(s,im,a,X,f):
+        """forty pins around the tip of the tail. they turn, one by one, and it springs open"""
+        red=np.array([1.,.04,.014]); wh=COLD; c0=X.spine(322.)[:2]+np.array([0,.002]); n=40; op=ease(10,18,f); aw=1-ease(18,34,f); th=np.arange(n)*2*np.pi/n+1.2
+        if aw<=.01: return
+        r0=.036+.055*ease(12,34,f)**1.5; rr=r0+.012*op*(np.arange(n)%2); tw=op*.9+.012*f; C=lambda t,r: np.stack([c0[0]+np.cos(t)*r,c0[1]+np.sin(t)*r,t*0],1); on=(np.arange(n)/n)<(f+1)/11.; col=np.where(on[:,None],red*1.25,wh*.62)*aw; hot=np.exp(-((np.arange(n)/n-(f+.5)/11.)*n/1.6)**2)[:,None]*np.array([1.,.7,.55])*1.6*aw; W=.0010
+        segs(im,a,C(th+tw,rr),C(th+tw,rr+.0085),col+hot,W,1.1); t=np.linspace(0,2*np.pi*(1-.30*op),90)+1.2+op*1.5; R=lambda r,k,q:segs(im,a,C(t[:-1]*q,np.full(89,r)),C(t[1:]*q,np.full(89,r)),k,W*.55); R(r0-.006,(wh*(1-op)*.55+red*op*1.1)*aw,1.); R(r0+.0125,(wh*(1-op)*.30+red*op*.6)*aw,1.)
+        u=np.arange(3)*2*np.pi/3+.5-op*1.7; segs(im,a,C(u,np.full(3,r0-.018-.010*op)),C(u,np.full(3,r0-.007)),(wh*(1-op)*.7+red*op*1.3)*aw,W*1.4)
+        e=math.exp(-((f-13.5)/1.8)**2); th2=np.linspace(0,6.283,120); q=C(th2,np.full(120,r0+.004)); splat(im,q,q,np.broadcast_to(np.array([1.,.16,.07])*e*.20,(120,3)),.0055,a,a,gain=1.6)
     def comp(s,_,__,f):
         im=np.zeros((FH,FW,3)); a,b=s.shut(f); X=xray(); crt(im,f); g=np.arange(-2.6,.8,.12); G=np.arange(-1.2,1.2,.12)
         segs(im,a,np.stack([g,np.full(len(g),-1.2),g*0],1),np.stack([g,np.full(len(g),1.2),g*0],1),SCR*.045,.0006,1.); segs(im,a,np.stack([np.full(len(G),-2.6),G,G*0],1),np.stack([np.full(len(G),.8),G,G*0],1),SCR*.045,.0006,1.)
-        X.draw(im,a,b,s.front(f),gain=1.15-.86*ease(40,84,f),px=.00125-.00035*ease(44,84,f),lines=1-.3*ease(44,84,f))
+        g=f-s.T0; X.draw(im,a,b,s.front(f),gain=1.15-.86*ease(40,84,g),px=.00125-.00035*ease(44,84,g),lines=1-.3*ease(44,84,g)); s.lock(im,a,X,f)
         return finish(im,f,s.id,exp=1.35,bloom=.24,seed=8,hal=.08,vig=.5,gr=.026)
 class S09(Shot):
-    """the second screen. a lock breaks, the bridge opens as a drawing - then for real"""
-    n=44; fstop=4.; noplate=True; ratio=1.5
+    """the second screen. now the bridge listens to him: it opens as a drawing"""
+    n=40; fstop=4.; noplate=True; ratio=1.5
     def camf(s,f): t=np.array([.0+.02*f/44,.062,0]); loc=t+np.array([.16-.06*f/44,-.20,.60-.07*f/44]); return dict(loc=loc,tar=t,lens=42.,up=(0,1.,0),roll=-.07+.04*f/44,focus=float(np.linalg.norm(loc-t)))
     def comp(s,_,__,f):
-        im=np.zeros((FH,FW,3)); a,b=s.shut(f); crt(im,f); go=ease(13,42,f); ang=math.radians(26)*go; W=.0011; red=np.array([1.,.04,.014]); wh=COLD; g=np.arange(-.9,.9,.06)
+        im=np.zeros((FH,FW,3)); a,b=s.shut(f); crt(im,f); go=ease(6,38,f); ang=math.radians(26)*go; W=.0011; red=np.array([1.,.04,.014]); wh=COLD; g=np.arange(-.9,.9,.06)
         segs(im,a,np.stack([g,np.full(len(g),-.5),g*0],1),np.stack([g,np.full(len(g),.6),g*0],1),SCR*.05,.0005); segs(im,a,np.stack([np.full(len(g),-.9),g,g*0],1),np.stack([np.full(len(g),.9),g,g*0],1),SCR*.05,.0005)
         A=[];B=[]; u=1/420.
         def L(p,q): A.append((*p,0));B.append((*q,0))
@@ -73,11 +81,8 @@ class S09(Shot):
             for j in range(9): L((sg*80*u,(72-j*3.2)*u),(sg*(104+j*22)*u,0))                 # stays
         nst=len(A); x=-360.
         while x<360: w=r.uniform(9,24); h=r.uniform(40,170)*(1.25-abs(x)/420); c_=r.uniform(-9,9); L((x*u,-30*u),(x*u,(h+c_)*u)); L((x*u,(h+c_)*u),((x+w)*u,(h-c_)*u)); L(((x+w)*u,(h-c_)*u),((x+w)*u,-30*u)); x+=w+r.uniform(3,20)   # the city behind, very faint
-        ncity=len(A); k=np.clip((f-9)/5,0,1); col=wh*(1-k)*.55+red*k*.95; A=np.array(A);B=np.array(B); segs(im,a,A[:nb],B[:nb],col,W*.62,1.); segs(im,a,A[nb:nst],B[nb:nst],col*.30,W*.45,1.); segs(im,a,A[nst:],B[nst:],SCR*.16,W*.5,1.); dd=np.vstack([A[:nb],B[:nb]]); splat(im,dd,dd,np.broadcast_to(col*1.6,dd.shape),W*.9,a,a,gain=2.2,minr=.6)
+        ncity=len(A); k=np.clip((f-3)/4,0,1); col=wh*(1-k)*.55+red*k*.95; A=np.array(A);B=np.array(B); segs(im,a,A[:nb],B[:nb],col,W*.62,1.); segs(im,a,A[nb:nst],B[nb:nst],col*.30,W*.45,1.); segs(im,a,A[nst:],B[nst:],SCR*.16,W*.5,1.); dd=np.vstack([A[:nb],B[:nb]]); splat(im,dd,dd,np.broadcast_to(col*1.6,dd.shape),W*.9,a,a,gain=2.2,minr=.6)
         x=np.linspace(-.8,.8,90); y=-30*u+.0025*np.sin(x*60+f*.3); segs(im,a,np.stack([x[:-1],y[:-1],0*x[1:]],1),np.stack([x[1:],y[1:],0*x[1:]],1),SCR*.45,.0006)
-        # the lock: a ring of forty pins, it jumps open
-        c0=np.array([.0,.143]); n=40; th=np.arange(n)*2*np.pi/n; op=ease(5,13,f); rr=.040+.020*op*(np.arange(n)%2); P=np.stack([c0[0]+np.cos(th+op*.9)*rr,c0[1]+np.sin(th+op*.9)*rr,th*0],1); Q=np.stack([c0[0]+np.cos(th+op*.9)*(rr+.012),c0[1]+np.sin(th+op*.9)*(rr+.012),th*0],1); on=(np.arange(n)/n)<ease(0,9,f); segs(im,a,P,Q,np.where(on[:,None],red*1.1,wh*.7),W*.8)
-        t=np.linspace(0,2*np.pi*(1-.32*op),60)+op*1.2; segs(im,a,np.stack([c0[0]+np.cos(t[:-1])*.030,c0[1]+np.sin(t[:-1])*.030,0*t[1:]],1),np.stack([c0[0]+np.cos(t[1:])*.030,c0[1]+np.sin(t[1:])*.030,0*t[1:]],1),wh*(1-op)*.6+red*op,W*.6)
         for i,(px,py) in enumerate([(-.075,-.040),(.050,-.040)]): g_=digits('%03d'%int(260*go)); q=np.concatenate([g_*.0032+np.array([px,py]),np.zeros((len(g_),1))],1); splat(im,q,q,np.broadcast_to(col,(len(q),3)),.0013,a,a,gain=1.5)
         return finish(im,f,s.id,exp=1.3,bloom=.24,seed=9,hal=.08,vig=.5,gr=.026)
 REG={k[1:]:v for k,v in list(globals().items()) if k[0]=='S' and k[1:3].isdigit() and isinstance(v,type) and v.__module__==__name__}

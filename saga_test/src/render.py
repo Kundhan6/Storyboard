@@ -6,7 +6,7 @@ if sh.fstop is not None or not hasattr(S,'co'): S.cam(sh.camf,0,sh.n,sh.fstop,ra
 S.co.data.clip_start=sh.clip; s.render.use_motion_blur=True; s.render.motion_blur_shutter=sh.shutter; s.render.motion_blur_position='CENTER'
 if A.thr: s.render.threads_mode='FIXED'; s.render.threads=A.thr
 if hasattr(sh,'fogset'): setfog(**sh.fogset)
-d=ROOT+('/test/' if A.test else '/plates/')+A.id; os.makedirs(d,exist_ok=True); fr=A.f if A.f else ([0] if getattr(sh,'static',False) else range(sh.n)); print('built',round(time.time()-t0,1),flush=True)
+d=ROOT+('/test/' if A.test else '/plates/')+A.id; os.makedirs(d,exist_ok=True); fr=[0] if getattr(sh,'static',False) else (A.f if A.f else range(sh.n)); print('built',round(time.time()-t0,1),flush=True)
 for f in fr:
     p=f'{d}/{f:04d}.exr'
     if os.path.exists(p) and not A.test: continue
