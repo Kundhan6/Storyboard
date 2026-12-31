@@ -97,11 +97,11 @@ def blood_lines(mat):
     s_=t.m('SUBTRACT',z,t.m('MULTIPLY',y,.55)); H=None; Mk=None
     for sc,k,th in((88.,0.,.46),(150.,7.,.62)):
         wob=t.m('MULTIPLY',t.m('SUBTRACT',t.noise(t.comb(t.m('MULTIPLY',x,9.),k,t.m('MULTIPLY',s_,14.)),1.,3,.6),.5),1.7); u=t.m('ADD',t.m('ADD',t.m('MULTIPLY',s_,sc),wob),t.m('MULTIPLY',x,-9.)); i=t.m('FLOOR',u); fr=t.m('ABSOLUTE',t.m('SUBTRACT',t.m('FRACT',u),.5)); w=t.white(t.comb(i,k,1.)); r1,r2,r3=t.sep(w[1])
-        run=t.m('FRACT',t.m('SUBTRACT',t.m('ADD',t.m('MULTIPLY',x,t.m('ADD',2.2,r2)),r3),t.m('MULTIPLY',T,t.m('MULTIPLY',t.m('ADD',.5,r1),-1.)))); bead=t.m('POWER',t.m('SUBTRACT',1.,run),4.); wd=t.m('MULTIPLY',t.m('ADD',t.m('ADD',.05,t.m('MULTIPLY',r1,.12)),t.m('MULTIPLY',bead,.20)),t.m('GREATER_THAN',r2,th))
+        run=t.m('FRACT',t.m('SUBTRACT',t.m('ADD',t.m('MULTIPLY',x,t.m('ADD',2.2,r2)),r3),t.m('MULTIPLY',T,t.m('MULTIPLY',t.m('ADD',.5,r1),-1.)))); bead=t.m('MULTIPLY',t.m('POWER',t.m('SUBTRACT',1.,run),3.),t.m('POWER',t.sstep(.0,.05,run),.6)); wd=t.m('MULTIPLY',t.m('ADD',t.m('ADD',.05,t.m('MULTIPLY',r1,.12)),t.m('MULTIPLY',bead,.20)),t.m('GREATER_THAN',r2,th))
         h=t.m('SUBTRACT',1.,t.m('DIVIDE',fr,t.m('ADD',wd,.0001)),clamp=True); H=h if H is None else t.m('MAXIMUM',H,h)
     reg=t.m('MULTIPLY',t.m('MULTIPLY',t.sstep(.02,.07,y),t.m('SUBTRACT',1.,t.sstep(.02,.16,t.m('ADD',x,t.m('MULTIPLY',t.m('SUBTRACT',t.noise(t.v('SCALE',co,sc=20.),1.,2),.5),.12))))),t.sstep(.775,.83,z)); H=t.m('MULTIPLY',H,reg); mk=t.sstep(.02,.22,H)
-    bc=b.inputs['Base Color'].links[0].from_socket; t.L(t.mix(mk,bc,(.085,.0025,.0018)),b.inputs['Base Color'])
-    m2=t.m('SUBTRACT',.6,t.m('MULTIPLY',mk,.6)); t.L(m2,b.inputs['Metallic']); on=b.inputs['Coat Normal'].links[0].from_socket; bn=t.bump(t.m('POWER',H,.5),.9,.0035,on); t.L(bn,b.inputs['Coat Normal']); t.L(bn,b.inputs['Normal']); return T
+    bc=b.inputs['Base Color'].links[0].from_socket; t.L(t.mix(mk,bc,(.115,.0026,.0018)),b.inputs['Base Color'])
+    m2=t.m('SUBTRACT',.6,t.m('MULTIPLY',mk,.6)); cw=b.inputs['Coat Weight']; c0=cw.links[0].from_socket if cw.links else cw.default_value; t.L(t.m('MULTIPLY',c0,t.m('SUBTRACT',1.,t.m('MULTIPLY',mk,.72))),cw); t.L(t.mix(mk,(1.,1.,1.),(1.,.10,.07)),b.inputs['Specular Tint']); t.L(m2,b.inputs['Metallic']); on=b.inputs['Coat Normal'].links[0].from_socket; bn=t.bump(t.m('POWER',H,.5),.9,.0035,on); t.L(bn,b.inputs['Coat Normal']); t.L(bn,b.inputs['Normal']); return T
 class S03(Road):
     """blood over the tank. macro, hard-mounted, everything behind it dissolves"""
     n=40; fstop=2.8; x0=-800.; ratio=1.6
@@ -131,11 +131,12 @@ class S04(Road):
         l=light('POINT',(0,0,0),(1.,.62,.28),0,.15); l.parent=s.cr[1]; l.location=(1.0,-1.15,1.25); S.power(l,lambda f:2.6e4 if f in(s.hit-1,) else (5e3 if f==s.hit else 0.),0,N)
         l=light('AREA',(0,0,0),(.9,.95,1.),0,.2); S.anim(l,lambda f:(s.B(f,(.75,-.65,1.35)).tolist(),(0,.9,-2.2)),0,N); S.power(l,lambda f:55. if f==s.hit else (18. if f==s.hit+1 else 0.),0,N)
     def fx(s,im,fg,f,ca,cb):
-        m=1-fg; im=s.headglow(im,f,ca,m*.93+.07,.42,.85)
+        m=1-fg; c=s.B(f,(.27,0,1.225)); x,y,d=s.cm.proj(c[None]); R=.112*s.cm.fp/d[0]; Y,X=np.mgrid[0:im.shape[0],0:im.shape[1]]; e=np.sqrt(((X-x[0])/(R*.80))**2+((Y-y[0])/(R*1.05))**2); k=1-.60*np.clip((1.12-e)/.34,0,1); im=im*k[...,None]                     # her face stays in the dark, only the edge of it is lit
+        l=im.max(2,keepdims=True); w=np.clip((Y/im.shape[0]-.70)/.10,0,1)[...,None]; w=w*w*(3-2*w); im=im*(1-w)+w*im/(1+np.maximum(l-.10,0)*1.3)*np.array([.60,.76,1.])*.68; im=s.headglow(im,f,ca,m*.93+.07,.34,.62)
         if f in(s.hit-1,s.hit): 
             p=s.carpos(1,f)+np.array([1.2,-1.15,1.25]); k=1. if f<s.hit else .35; im=glow(im,s.cm,p,np.array([1.,.50,.18]),1.5,9.*k,m); im=glow(im,s.cm,p,np.array([1.,.8,.5]),.35,40.*k,m)
         if f>=s.hit:
             r=RNG(9); n=260; q=f-s.hit; p0=np.array([.52,-.355,1.035])+r.normal(0,.02,(n,3)); v=r.normal(0,1,(n,3))*np.array([.05,.045,.045])+np.array([.01,-.02,.02]); F=lambda a:np.stack([s.B(s.hit,(0,0,0))+np.array([s.v*(a-s.hit),0,0])]*n)+p0+v*max(a-s.hit,0)-np.array([.002,0,.004])*max(a-s.hit,0)**2; tw=np.clip(np.sin(r.random(n)*6.28+q*r.uniform(1,3,n)),0,1)**3; splat(im,F(f-.25),F(f+.25),HEAD[None]*tw[:,None]*math.exp(-q*.07),.0035,ca,cb,gain=9.,minr=.5)
         return im
-    def finishk(s,f): return dict(exp=.92,bloom=.14,streak=.02)
+    def finishk(s,f): return dict(exp=.86,bloom=.15,streak=.022,contrast=1.14,gr=.017)
 REG={k[1:]:v for k,v in list(globals().items()) if k[0]=='S' and k[1:3].isdigit()}
