@@ -49,7 +49,7 @@ class S24(Wide):
         im=draw(im,s.cm,L,mask=m,steps=30,octv=4,gain=1.1,st=2); im=im+d+lit*(m*.8+.2)[...,None]; im=s.spin(im,f,None,1.2,rays=False)
         L2=[(np.array([c[0],c[1],-60-c[2]]),R,H,D,S_,Z) for c,R,H,D,S_,Z in L]; draw(fr,s.cm,L2,steps=16,octv=3,gain=1.5,st=4); 
         for i in range(14): c=np.array([-440+i*27.+2.*f*0,(-6+4*(i%4)),.8]); 
-        gm=ground_mask(s.cm,fg)*(1-fg); return im+WX.reflect(s.refl+fr+rf,s.cm,f/24.,gm,slope=.06,k=1.6)
+        gm=ground_mask(s.cm,fg)*(1-fg); r_=WX.reflect(s.refl,s.cm,f/24.,gm,slope=.06,k=1.6); l=np.clip(r_[...,:1]*2.2,0,.5); return im*(1-l)+r_*np.array([1.1,.40,.42])+r_.min(-1,keepdims=True)*np.array([0,.3,.9])+WX.reflect(fr+rf,s.cm,f/24.,gm,slope=.06,k=1.6)
     def finishk(s,f): return dict(exp=1.6,bloom=.19,contrast=1.14)
 def splitpyl(s):
     """the far portals stand behind the dragon"""

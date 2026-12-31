@@ -156,6 +156,6 @@ class S20(Wide):
     def camf(s,f): return dict(loc=np.array([-205.,-232.,-21.]),tar=np.array([-205+300*math.cos(.575),-232+300*math.sin(.575),1.]),lens=26.*(1+.05*f/58),roll=0.)
     def build(s,S): s.city(S)
     def fx(s,im,fg,f,ca,cb):
-        g=ground_mask(s.cm,fg); g[:int(402+122*(1+.05*f/58)/1.026)]=0; im=WX.citywater(im,s.cm,fg,f/24.,k=1.7,slope=.14,mask=g*(1-fg)); im=WX.lowfog(im,s.cm,fg,f/24.,up=46.,dn=22.,k=.5); traffic(im,s.cm,f+60,mask=1-fg,gain=.6); d=s.body(im,fg,f,ca,cb,usel(70.)+s.W*f,.32); im=im+d; im=s.spin(im,f,None,1.3,rays=False); return im+WX.reflect(s.refl,s.cm,f/24.,g*(1-fg),slope=.085,k=1.9,n=17)
+        g=ground_mask(s.cm,fg); g[:int(402+122*(1+.05*f/58)/1.026)]=0; im=WX.citywater(im,s.cm,fg,f/24.,k=1.7,slope=.14,mask=g*(1-fg)); im=WX.lowfog(im,s.cm,fg,f/24.,up=46.,dn=22.,k=.5); traffic(im,s.cm,f+60,mask=1-fg,gain=.6); d=s.body(im,fg,f,ca,cb,usel(70.)+s.W*f,.32); im=im+d; im=s.spin(im,f,None,1.3,rays=False); r_=WX.reflect(s.refl,s.cm,f/24.,g*(1-fg),slope=.085,k=1.9,n=17); l=np.clip(r_[...,:1]*2.2,0,.55); return im*(1-l)+r_*np.array([1.12,.34,.30])+r_.min(-1,keepdims=True)*np.array([0,.25,.7])          # red light on dark water stays red
     def finishk(s,f): return dict(exp=1.62,bloom=.19,contrast=1.22)
 REG={k[1:]:v for k,v in list(globals().items()) if k[0]=='S' and k[1:3].isdigit() and isinstance(v,type) and v.__module__==__name__}
