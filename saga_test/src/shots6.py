@@ -98,11 +98,11 @@ class S18(Air):
     def per(s,S,f): S.hair(f/24.,**s.hk)
     def spine(s,f): h=-(70+s.W*f); x=np.arange(h,h+800,4.); return np.stack([x,5.*np.sin(x*.011+f*.02),1.+4.*np.sin(x*.013+1.+f*.017)-0*x],1)+np.array([0,-5.*math.sin(f*.02),-4.*math.sin(1.+f*.017)])
     def fx(s,im,fg,f,ca,cb):
-        m=1-fg; D=drag(760.); h=s.shutter/2; A=D.place(s.spine(f-h),f/24.,.5,jit=.25); B=D.place(s.spine(f+h),f/24.,.5,jit=.25); P,c,sz,b,sd,ph,nr=A; d=np.zeros_like(im); k=(P[:,0]>-12)&(sd>2); fr=np.where(np.abs(nr).sum(1)>0,.75,.5)*np.exp(-np.maximum(P[:,0],0)/75.)*np.where(c[:,2]>c[:,0],.55,1.); dist=np.linalg.norm(P-s.cm.loc,axis=1); near=np.clip(dist/9.,.25,1.); splat(d,P[k],B[0][k],(c*(b*fr*near)[:,None])[k],.10,ca,cb,mask=None,gain=1.35,minr=.55)
+        m=1-fg; D=drag(760.); h=s.shutter/2; A=D.place(s.spine(f-h),f/24.,.5,jit=.25); B=D.place(s.spine(f+h),f/24.,.5,jit=.25); P,c,sz,b,sd,ph,nr=A; d=np.zeros_like(im); k=(P[:,0]>-12)&(sd>2); fr=np.where(np.abs(nr).sum(1)>0,.75,.5)*np.exp(-np.maximum(P[:,0],0)/75.)*np.where(c[:,2]>c[:,0],.70,1.)*(.30+1.0*np.exp(-np.maximum(P[:,0],0)/26.)); dist=np.linalg.norm(P-s.cm.loc,axis=1); near=np.clip(dist/9.,.25,1.); splat(d,P[k],B[0][k],(c*(b*fr*near)[:,None])[k],.10,ca,cb,mask=None,gain=1.35,minr=.55)
         r=RNG(21); n=2600; q=r.random((n,4)); x=((q[:,0]*170-s.W*1.25*f)%170)-14; a=q[:,1]*6.283+x*.02+f*.03; R=1.5+7.5*np.sqrt(q[:,2]); Q=np.stack([x,np.cos(a)*R,1.+np.sin(a)*R],1); V=np.array([-s.W*1.25*s.shutter,0,0]); col=np.where((q[:,3]<.12)[:,None],BLUE*np.array([.3,.9,.9]),np.where((q[:,3]<.5)[:,None],HOT,RED)); splat(d,Q,Q+V,col*(.35+.9*r.random(n))[:,None]*np.exp(-np.maximum(x,0)/60.)[:,None],.045,ca,cb,gain=1.9,minr=.5)
-        x,y,_=s.cm.proj(np.array([[120.,0,1.]])); yy,xx=np.mgrid[0:s.cm.H,0:s.cm.W]; g=np.exp(-(((xx-x[0])/620.)**2+((yy-y[0])/360.)**2)); d=d+(g[...,None]*np.array([.050,.004,.004]))
-        near=im*fg[...,None]; far=im*(1-fg[...,None]); return far*.55+near+(d+air(d,s.cm,.14))*(m*.93+.07)[...,None]
-    def finishk(s,f): return dict(exp=1.35,bloom=.19,contrast=1.13)
+        x,y,_=s.cm.proj(np.array([[120.,0,1.]])); yy,xx=np.mgrid[0:s.cm.H,0:s.cm.W]; g=np.exp(-(((xx-x[0])/620.)**2+((yy-y[0])/360.)**2)); d=d+(g[...,None]*np.array([.016,.001,.001]))
+        near=im*fg[...,None]; far=im*(1-fg[...,None]); return far*.42+near+(d+air(d,s.cm,.055)*np.array([1.,.45,.55]))*(m*.93+.07)[...,None]
+    def finishk(s,f): return dict(exp=1.35,bloom=.12,contrast=1.24)
 class S19(Air):
     """one of them passes a finger away from her cheek"""
     n=40; fstop=2.4; ratio=1.6; spp=24; shutter=.5; hk=dict(calm=.35,up=-.02,clump=.5)
@@ -124,7 +124,7 @@ class S19(Air):
         l=light('POINT',(0,0,0),(1.,.06,.016),1.6,.05); S.anim(l,lambda f:((s.d0(f)[0]+.02,s.d0(f)[1]-.02,s.d0(f)[2]+.03),(0,0,0)),0,N); l.visible_camera=False
     def per(s,S,f): S.hair(f/24.*.6+2.,**s.hk); setloose(s,S,f/24.*2.2)
     def fx(s,im,fg,f,ca,cb):
-        r=RNG(9); n=620; q=r.random((n,5)); x=((q[:,0]*16-.34*f*(1+q[:,4]))%16)-4; a=q[:,1]*6.283; R=.9+5.*q[:,2]; P=np.stack([x,np.cos(a)*R,1.3+np.sin(a)*R],1); V=np.stack([-.34*(1+q[:,4])*s.shutter,0*x,0*x],1); col=np.where((q[:,3]<.3)[:,None],BLUE,np.where((q[:,3]<.55)[:,None],HOT,RED)); near=np.linalg.norm(P-s.cm.loc,axis=1)>.8; d=np.zeros_like(im); splat(d,P,P+V,col*near[:,None],.03,ca,cb,gain=2.2,minr=.6)
+        r=RNG(9); n=620; q=r.random((n,5)); x=((q[:,0]*16-.34*f*(1+q[:,4]))%16)-4; a=q[:,1]*6.283; R=.9+5.*q[:,2]; P=np.stack([x,np.cos(a)*R,1.3+np.sin(a)*R],1); V=np.stack([-.34*(1+q[:,4])*s.shutter,0*x,0*x],1); col=np.where((q[:,3]<.3)[:,None],BLUE,np.where((q[:,3]<.55)[:,None],HOT,RED)); near=np.linalg.norm(P-s.cm.loc,axis=1)>.8; d=np.zeros_like(im); splat(d,P,P+V,col*near[:,None],.03,ca,cb,gain=2.2,minr=.6); d=.62*cv2.GaussianBlur(d.astype(np.float32),(0,0),7.)+.38*cv2.GaussianBlur(d.astype(np.float32),(0,0),2.2)
         return im+(d+air(d,s.cm,.10,20.))*(1-fg*.97)[...,None]+np.array([.010,.002,.004])*(1-fg)[...,None]
     def finishk(s,f): return dict(exp=1.45,bloom=.17,contrast=1.10)
 # ---- over the bridge
