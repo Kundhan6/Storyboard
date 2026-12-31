@@ -88,7 +88,7 @@ class S10(Shot):
         n=[n for n in M['water'].node_tree.nodes if n.type=='OUTPUT_AOV'][0]; n.inputs['Value'].default_value=1.
     def off(s,f): fr=2000-2400*ease(14,74,f); return lambda sd,ph:np.where(sd*SC+(ph-.5)*110>fr,0.,1.)*np.where(np.abs(sd*SC+(ph-.5)*110-fr)<16,2.6,1.)
     def fx(s,im,fg,f,ca,cb):
-        L=s.camf(f)['loc']; traffic(im,s.cm,f+140,gain=.6); t=3.6+f/24.*.8; im=im+dragon_layer(s.cm,ca,cb,L,t,s.shutter/24.,2.6,k=.10,fog=TF,minr=.6,off=s.off(f),mask=1-fg); r=np.zeros((im.shape[0]*3,im.shape[1],3)); draw_dragon(r,ca.tall(3),cb.tall(3),L,t,s.shutter/24.,3.4,mir=True,fog=TF,minr=.8,off=s.off(f)); return im+WX.reflect(r,s.cm,f/24.,fg,slope=.13,k=2.6,n=15)
+        L=s.camf(f)['loc']; im=WX.citywater(im,s.cm,fg*0,f/24.,k=1.7,slope=.15,mask=fg); traffic(im,s.cm,f+140,gain=.6); t=3.6+f/24.*.8; im=im+dragon_layer(s.cm,ca,cb,L,t,s.shutter/24.,2.6,k=.10,fog=TF,minr=.6,off=s.off(f),mask=1-fg); r=np.zeros((im.shape[0]*3,im.shape[1],3)); draw_dragon(r,ca.tall(3),cb.tall(3),L,t,s.shutter/24.,3.4,mir=True,fog=TF,minr=.8,off=s.off(f)); im=im+WX.reflect(r,s.cm,f/24.,fg,slope=.13,k=2.6,n=15); return WX.lowfog(im,s.cm,fg*0,f/24.,up=34.,dn=30.,k=.62)
     def finishk(s,f): return dict(exp=1.66,bloom=.19,contrast=1.17)
 REG={k[1:]:v for k,v in list(globals().items()) if k[0]=='S' and k[1:3].isdigit() and isinstance(v,type) and v.__module__==__name__}
 if __name__=='__main__': dragon_env(); print('env ok')

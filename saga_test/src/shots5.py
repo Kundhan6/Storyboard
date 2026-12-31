@@ -98,7 +98,7 @@ class S12(Span):
                 c=s.carpos(i,f)
                 for sy in(-.58,.58): o=glow(o,s.cm,Z(c+np.array([2.4,sy,.7])),HEAD*np.array([.8,.92,1.1]),1.6,.9,None if mir else m)
             h=np.array(s.hero(f)[0]); o=glow(o,s.cm,Z(h+np.array([-1.,0,1.])),TAIL,.9,2.2,None if mir else m); o=glow(o,s.cm,Z(h+np.array([.9,0,.86])),HEAD,1.2,1.6,None if mir else m); return o
-        m=1-fg*.75; im=lamps(im); im=s.spin(im,f,1-fg*.6,1.5)
+        m=1-fg*.75; im=WX.citywater(im,s.cm,fg,f/24.); im=WX.lowfog(im,s.cm,fg,f/24.); im=lamps(im); im=s.spin(im,f,1-fg*.6,1.5)
         for P,i in s.beacons(f): r=glow(r,s.cm,WX.mirror(P[None]),AMB,2.2,1.6)
         r=lamps(r,True); tw=ground_mask(s.cm,fg); return im+WX.reflect(r,s.cm,f/24.,tw,slope=.07,k=1.5)
     def finishk(s,f): return dict(exp=1.6,bloom=.18,contrast=1.12)

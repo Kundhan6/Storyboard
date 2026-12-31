@@ -34,7 +34,7 @@ class S24(Wide):
     def camf(s,f): return dict(loc=np.array([-318.,-272.,-25.]),tar=np.array([-226.,0.,19.]),lens=22.*(1+.05*f/112),roll=0.)
     def build(s,S): s.city(S)
     def fx(s,im,fg,f,ca,cb):
-        m=1-fg; traffic(im,s.cm,f+20,mask=m,gain=.5)
+        m=1-fg; im=WX.citywater(im,s.cm,fg,f/24.,k=1.7,slope=.14,mask=ground_mask(s.cm,fg)*(1-fg)); im=WX.lowfog(im,s.cm,fg,f/24.,up=46.,dn=22.,k=.5); traffic(im,s.cm,f+20,mask=m,gain=.5)
         def on(P,sd,ph):
             k=np.ones(len(P))
             for t0,x,y in s.EX:

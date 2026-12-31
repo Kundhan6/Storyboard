@@ -18,4 +18,19 @@ def reflect(layer,cam,t,mask,slope=.035,k=.55,tile=150.,n=7,seed=0):
     for i in range(n):
         q=(i-(n-1)/2)/(n-1)*2 if n>1 else 0.; dy=(s1*slope+q*slope*1.25)*2*cam.fp; dx=(s2*slope*.8+r.normal()*slope*.3)*2*cam.fp*np.sin(el); out+=cv2.remap(L,(xx+dx).astype(np.float32),(yy+dy).astype(np.float32),cv2.INTER_LINEAR,borderValue=(0,0,0))/n
     F=.04+.96*(1-np.sin(np.clip(el,0,1.5)))**5; F=np.clip(F*1.25,.05,.9); return out*(F*k*mask)[...,None]
+def horizon(cam):
+    D=ground(cam)[3][...,2]; c=D[:,cam.W//2]; return int(np.argmax(c<0))
+def nearsteel(fg,hy):
+    """what stands in front of the water: below the waterline the plate marks the water too, so take the columns just above it"""
+    f=np.clip(fg if fg.ndim==2 else fg[...,0],0,1).copy(); f[hy:]=np.median(f[max(hy-40,0):max(hy-6,1)],0)[None]; return f
+def citywater(im,cam,fg,t,k=1.5,slope=.12,thr=.05,sat=1.35,mask=None):
+    """the signs of the finished picture, folded down at the waterline and torn into long stripes by the waves"""
+    hy=horizon(cam); F2=fg if fg.ndim==2 else fg[...,0]; up=im[:hy]*(1-np.clip(F2[:hy],0,1))[...,None]; l=up.max(-1,keepdims=True); e=up*np.clip((l-thr)/(thr*2.5),0,1); g=e.mean(-1,keepdims=True); e=np.clip(g+(e-g)*sat,0,1.6)
+    L=np.zeros((max(cam.H,hy*2),cam.W,3),np.float32); L[hy:hy*2]=e[::-1]; L=cv2.GaussianBlur(L,(0,0),2.2); X,Y,d,D=ground(cam); m=((D[...,2]<-1e-3)*(1-cv2.GaussianBlur(nearsteel(fg,hy).astype(np.float32),(0,0),1.2))).astype(np.float64)
+    if mask is not None: m=(D[...,2]<-1e-3)*np.clip(mask if mask.ndim==2 else mask[...,0],0,1)
+    return im+reflect(L,cam,t,m,slope=slope,k=k,n=9)
+def lowfog(im,cam,fg,t,col=(.052,.062,.105),up=70.,dn=26.,k=.6,seed=3):
+    """a thin sheet of fog that lies on the water, behind the near steel"""
+    hy=horizon(cam); y=np.arange(cam.H)[:,None]-hy; r=np.random.default_rng(seed); n=__import__('scipy.ndimage',fromlist=['x']).gaussian_filter(r.normal(size=(64,512)),5.,mode='wrap').astype(np.float32); n=(n-n.min())/np.ptp(n); xx,yy=np.meshgrid(np.arange(cam.W,dtype=np.float32),np.arange(cam.H,dtype=np.float32)); n=cv2.remap(n,((xx*.11+t*1.3)%511).astype(np.float32),np.clip((yy-hy)*.10+32,0,63).astype(np.float32),cv2.INTER_LINEAR)
+    h=up*(.45+1.1*n); a=np.where(y<0,np.exp(-(y/h)**2),np.exp(-(y/dn)**2))*k*(.55+.6*n); f=nearsteel(fg,hy); a=(a*(1-.86*f))[...,None]; return im*(1-a)+np.array(col)*a
 def mirror(P,z=ZW): Q=P.copy(); Q[:,2]=2*z-Q[:,2]; return Q
