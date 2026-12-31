@@ -143,18 +143,18 @@ def structfg(M,v=1.):
                 for l in list(n.inputs['Value'].links): M[k].node_tree.links.remove(l)
                 n.inputs['Value'].default_value=v
 class Wide(Span):
-    static=True; fstop=None; res=(1920,804); spp=24; near=(100,0); blue=.32
+    static=True; fstop=None; res=(1920,804); spp=24; near=(100,0); blue=.32; tall=1.
     def city(s,S,hero=False):
         from world import full_city; M,c=full_city(maxl=40,near=s.near); water(M); s.R=bridge(M,24.,True); setfog(zcam=float(s.camf(0)['loc'][2]),amount=.62); s.M=M; structfg(M)
     def body(s,im,fg,f,ca,cb,u,jaw=.3,gain=2.4,on=None,k=.10,refl=1.5,tint=1.):
         D=drag(760.); t=f/24.; h=s.shutter/2; w=s.W; A=D.place(slide(u-w*h),t-h/24,jaw,jit=.12); B=D.place(slide(u+w*h),t+h/24,jaw,jit=.12); P,c,sz,b,sd,ph,nr=A; b=b*shade(P,nr,s.cm.loc,.06,.24)*(1. if on is None else on(P,sd,ph))*np.where(c[:,2]>c[:,0],s.blue,1.)*np.where(np.arange(len(b))>=len(D.body)+len(D.head),.45,1.); vis=~hidden(P,s.cm.loc); F=dict(rho=.0009,H=60.,base=.00030); d=np.zeros_like(im); splat(d,P,B[0],c*(b*tint)[:,None],sz,ca,cb,fog=F,mask=1-fg,gain=gain,minr=.6,vis=vis)
-        r=np.zeros_like(im); splat(r,WX.mirror(P),WX.mirror(B[0]),c*(b*tint)[:,None],sz,ca,cb,fog=F,gain=gain*1.2,minr=.8,vis=vis); s.refl=r; return d+air(d,s.cm,k)*(1-fg*.6)[...,None]
+        r=np.zeros((int(im.shape[0]*s.tall),im.shape[1],3)); splat(r,WX.mirror(P),WX.mirror(B[0]),c*(b*tint)[:,None],sz,ca.tall(s.tall),cb.tall(s.tall),fog=F,gain=gain*1.2,minr=.8,vis=vis); s.refl=r; return d+air(d,s.cm,k)*(1-fg*.6)[...,None]
 class S20(Wide):
     """from outside: still a dragon. every scale in place"""
-    n=58; W=2.3
-    def camf(s,f): return dict(loc=np.array([-205.,-232.,-21.]),tar=np.array([-205+300*math.cos(.60),-232+300*math.sin(.60),20.]),lens=23.*(1+.05*f/58),roll=0.)
+    n=58; W=2.3; tall=2.2
+    def camf(s,f): return dict(loc=np.array([-205.,-232.,-21.]),tar=np.array([-205+300*math.cos(.575),-232+300*math.sin(.575),1.]),lens=26.*(1+.05*f/58),roll=0.)
     def build(s,S): s.city(S)
     def fx(s,im,fg,f,ca,cb):
-        traffic(im,s.cm,f+60,mask=1-fg,gain=.6); d=s.body(im,fg,f,ca,cb,usel(70.)+s.W*f,.32); im=im+d; im=s.spin(im,f,None,1.3,rays=False); g=ground_mask(s.cm,fg); return im+WX.reflect(s.refl,s.cm,f/24.,g*(1-fg),slope=.17,k=2.6,n=17)
-    def finishk(s,f): return dict(exp=1.66,bloom=.19,contrast=1.16)
+        traffic(im,s.cm,f+60,mask=1-fg,gain=.6); d=s.body(im,fg,f,ca,cb,usel(70.)+s.W*f,.32); im=im+d; im=s.spin(im,f,None,1.3,rays=False); g=ground_mask(s.cm,fg); return im+WX.reflect(s.refl,s.cm,f/24.,g*(1-fg),slope=.085,k=1.9,n=17)
+    def finishk(s,f): return dict(exp=1.62,bloom=.19,contrast=1.22)
 REG={k[1:]:v for k,v in list(globals().items()) if k[0]=='S' and k[1:3].isdigit() and isinstance(v,type) and v.__module__==__name__}

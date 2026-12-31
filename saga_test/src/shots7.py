@@ -176,7 +176,7 @@ def chunks(S,s):
     return c,root,body,P
 class S23(Down):
     """it lifts. it opens. it explodes. then the next. then five at once"""
-    n=84; fstop=None; spp=16; spd=1.35; hlp=900.; A=np.array([-112.,-1.4,0.]); T0=(9,24,30)       # hit, opens, fire
+    n=84; fstop=None; spp=16; spd=1.35; hlp=900.; A=np.array([-112.,-1.4,0.]); T0=(9,23,28)       # hit, opens, fire
     NX=((-101.,4.2,40),(-93.,-5.4,56),(-88.,1.,57),(-83.,7.,58),(-80.,-2.,59),(-76.,4.,60))
     def u(s,f): return usel(-150.)+s.spd*f
     def camf(s,f): k=f/84.; sh=sum(math.exp(-max(f-t,0)/6.)*(f>=t) for t in(30,42,58)); return dict(loc=np.array([-120.2-7.6*k,-2.9-1.6*k,.62+.70*k])+np.array([0,.05*nz(f,1,2.6),.05*nz(f,1,2.2,1)])*sh,tar=np.array([-108.,-1.1+1.6*k,2.75+.6*k]),lens=29.,roll=.02+.012*nz(f,1,2.4,2)*sh,focus=14.)
@@ -203,7 +203,7 @@ class S23(Down):
         for i,(x,y,t0) in enumerate(s.NX):
             o=S.carinst(); w=r.normal(0,.03,3); S.anim(o,lambda f,x=x,y=y,t0=t0,w=w:((x-.05*max(f-t0+12,0),y,.006*max(f-t0+12,0)**2),tuple(np.array([0,-.0022*max(f-t0+12,0)**2,.1])+w*max(f-t0,0))),0,N); S.headlamps(o,900.)
         def lamp(p,c,fn,sz=1.): l=light('POINT',tuple(p),c,0,sz); S.power(l,fn,0,N); l.visible_camera=False; return l
-        lamp(s.A+np.array([0,0,2.4]),(1.,.36,.08),lambda f:5200.*flash(f-ex)+900.*ease(op-5,ex,f)*(f<ex)+1500.*(f>ex)*math.exp(-max(f-ex,0)/40.),1.4)
+        lamp(s.A+np.array([0,0,2.4]),(1.,.36,.08),lambda f:5200.*flash(f-ex)+420.*ease(op-5,ex,f)*(f<ex)+1500.*(f>ex)*math.exp(-max(f-ex,0)/40.),1.4)
         for x,y,t0 in s.NX[:3]: lamp((x,y,3.),(1.,.36,.08),lambda f,t0=t0:11000.*flash(f-t0)+2600.*(f>t0)*math.exp(-max(f-t0,0)/40.),2.)
         for p,cc_,e,sz in(((-104.,0,12.5),(1.,.045,.014),5200.,9.),((-122.,4.,7.),(1.,.05,.015),5200.,4.),((-117.,-9.,4.),(.10,.32,1.),4200.,2.5),((-104.,-7.,5.),(.5,.65,1.),4200.,2.)): l=light('AREA',p,cc_,e,sz,target=(-112.,0,0)); l.visible_camera=False; l.visible_glossy=False
     def fx(s,im,fg,f,ca,cb):
@@ -218,7 +218,7 @@ class S23(Down):
         L=[]; far=[]
         for i,(x,y,t0) in enumerate(s.NX): far+=puff(f-t0,60,4.6+.5*(i%3),(x,y,2.6),i+31,n=7,rise=.06,spread=.85,scale=.8)
         lz=s.lift(min(f,ex+4))[0]; near=puff(f-ex,64,3.5,s.A+np.array([-.05*max(f-hit,0),.3,1.+lz]),9,n=10,rise=.055,spread=.80,scale=.66)
-        if f>=op-5 and f<ex+2: near+=[(s.A+np.array([-.6+.5*i,0,.7+lz]),.14+.030*(f-op+5),1.0,.8,i*7.,f*.05) for i in range(4)]; near=[(q[0],q[1]+.012*max(f-op-1,0)**2,q[2],q[3],q[4],q[5]) for q in near]                           # the glow inside the seams
+        if op-7<=f<ex+2: e=ease(op-7,ex,f); im=glow(im,s.cm,s.A+np.array([-.05*max(f-hit,0),0,.8+lz]),ORANGE,.7+.8*e,1.5*e); im=glow(im,s.cm,s.A+np.array([-.05*max(f-hit,0),0,.8+lz]),ORANGE*np.array([1.,1.35,2.]),.22+.25*e,2.6*e)          # the glow inside the seams
         X,Y,_,D_=WX.ground(s.cm,0.); gr=(D_[...,2]<-1e-4); car_=np.clip((fg-.93)/.05,0,1); mk=lambda x0:cv2.GaussianBlur(1.-(gr&(X<x0)).astype(np.float32),(0,0),5.).astype(np.float64); im=draw(im,s.cm,far,mask=mk(-105.)*(1-car_*.7),steps=26,octv=4,st=3); im=draw(im,s.cm,near,steps=40,octv=5,st=2,mask=mk(-117.)*(1-car_*(.75 if f<ex+3 else .35))); 
         for p,t0,R in [(s.A+np.array([0,0,1.4+lz]),ex,2.6)]+[(np.array([x,y,2.8]),t0,3.6) for x,y,t0 in s.NX]:
             e=flash(f-t0)

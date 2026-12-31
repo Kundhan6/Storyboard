@@ -37,9 +37,12 @@ def _splat(img,x0,y0,x1,y1,sig,disc,rx,col,mask,usem,H,W):
                         img[y,x,0]+=a*col[i,0];img[y,x,1]+=a*col[i,1];img[y,x,2]+=a*col[i,2]
 class Cam:
     """same camera as in Blender: loc, 3x3 rotation (camera looks along -z), lens mm on 36 mm width"""
-    def __init__(s,loc,rot,lens,f=None,focus=10.,W=FW,H=FH,ratio=1.6): s.loc=np.asarray(loc,float);s.rot=np.asarray(rot,float);s.lens=lens;s.f=f;s.focus=focus;s.W=W;s.H=H;s.fp=lens/36.*W;s.ratio=ratio
+    def __init__(s,loc,rot,lens,f=None,focus=10.,W=FW,H=FH,ratio=1.6): s.loc=np.asarray(loc,float);s.rot=np.asarray(rot,float);s.lens=lens;s.f=f;s.focus=focus;s.W=W;s.H=H;s.fp=lens/36.*W;s.ratio=ratio;s.cy=H/2
+    def tall(s,k):
+        import copy
+        c=copy.copy(s); c.H=int(s.H*k); return c
     def proj(s,P):
-        q=(P-s.loc)@s.rot; d=-q[:,2]; dd=np.maximum(d,1e-3); return s.W/2+q[:,0]/dd*s.fp-.5, s.H/2-q[:,1]/dd*s.fp-.5, d
+        q=(P-s.loc)@s.rot; d=-q[:,2]; dd=np.maximum(d,1e-3); return s.W/2+q[:,0]/dd*s.fp-.5, s.cy-q[:,1]/dd*s.fp-.5, d
     def coc(s,d):
         if not s.f: return np.zeros_like(d)
         A=s.lens/1000./s.f; return np.abs(d-s.focus)/np.maximum(d,1e-3)*A*(s.lens/1000.)/max(s.focus-s.lens/1000.,1e-3)/.036*s.W/2      # radius px
@@ -67,7 +70,7 @@ def finish(img,fr=0,shot='',exp=1.,bloom=.16,streak=.02,hal=.05,vig=.30,sat=1.04
     H,W=img.shape[:2]; x=np.maximum(img.astype(np.float32),0)*exp; hi=np.minimum(x,bloomcap)
     B=blur(hi,3.5)*.34+blur(hi,11)*.27+blur(hi,34)*.22+blur(hi,95)*.17; x=x*(1-bloom)+B*bloom
     if streak: # anamorphic glass: only real lamps leave a line
-        br=np.maximum(hi-2.5,0); s=cv2.resize(br,(W//4,H//4),interpolation=cv2.INTER_AREA); s=cv2.GaussianBlur(s,(0,0),sigmaX=70,sigmaY=.8); s=cv2.resize(s,(W,H)); x+=s*streak*np.array([.45,.75,1.25],np.float32)*3
+        br=np.maximum(hi-2.5,0); s=cv2.resize(br,(W//4,H//4),interpolation=cv2.INTER_AREA); s=cv2.GaussianBlur(s,(0,0),sigmaX=70,sigmaY=.8); s=cv2.resize(s,(W,H)); w=np.clip((s[...,:1]-s[...,2:])/(s[...,:1]+1e-6),0,1); x+=s*streak*((1-w)*np.array([.45,.75,1.25],np.float32)+w*np.array([.95,.42,.60],np.float32))*3
     if hal: h=blur(np.maximum(hi-.8,0),7.)-0; x+=h*hal*np.array([1.,.22,.05],np.float32)
     yy,xx=np.mgrid[0:H,0:W].astype(np.float32); r2=((xx-W/2)/(W/2))**2+((yy-H/2)/(W/2))**2
     if soft: s=blur(x,2.0); k=np.clip((r2-.22)*1.2,0,1)[...,None]*soft; x=x*(1-k)+s*k
@@ -81,7 +84,9 @@ def finish(img,fr=0,shot='',exp=1.,bloom=.16,streak=.02,hal=.05,vig=.30,sat=1.04
     o=(np.clip(s,0,1)*255+.5).astype(np.uint8)[:,:,::-1].copy()
     if label and shot: put_label(o,shot)
     return o
+ORDER=['01','02','03','04','05','30','06','07','08','09','10','11','12','13','14','15','16','17','18','19','20','21','22','23','24','25','26']
 def put_label(o,txt):
+    txt='%02d'%(ORDER.index(txt)+1) if txt in ORDER else txt
     H,W=o.shape[:2]; m=np.zeros((H,W),np.uint8); cv2.putText(m,txt,(34,H-28),cv2.FONT_HERSHEY_SIMPLEX,.62,255,1,cv2.LINE_AA); y0,x1=H-70,120; k=m[y0:,:x1].astype(np.float32)/255; sh=np.clip(cv2.GaussianBlur(k,(0,0),5)*5.,0,1)*.45; r=o[y0:,:x1].astype(np.float32)*(1-sh[...,None]); r=r*(1-.72*k[...,None])+225*.72*k[...,None]; o[y0:,:x1]=np.clip(r,0,255).astype(np.uint8)
 def load(path,W=FW,H=FH):
     import OpenEXR

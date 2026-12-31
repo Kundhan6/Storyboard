@@ -136,7 +136,7 @@ class S14(Span):
     def finishk(s,f): return dict(exp=1.9,bloom=.15)
 class S15(Span):
     """all sound dies. the wheel leaves the road and does not know it yet"""
-    n=52; fstop=2.; ratio=1.7; v=.019; q0=75.28; spp=20; lanes=((-30,-4.2),(-33,3.6),(-41,-8.),(-44,.4),(-53,7.6),(-56,-4.6),(-66,3.),(-72,-8.4)); hlp=1500.
+    n=52; fstop=2.; ratio=1.7; v=.019; q0=75.28; spp=20; lanes=((-30,-4.2),(-33,3.6),(-41,-8.),(-44,.4),(-53,7.6),(-56,-4.6),(-66,3.),(-72,-8.4)); hlp=420.
     def hero(s,f): q=s.q(f); t=math.radians(24); a=t-.0016*f; h=.012+.0034*f; return tuple(np.array([-75+q*math.cos(t),0,q*math.sin(t)])+np.array([-math.sin(t),0,math.cos(t)])*h),hero_rot(a,.02,0)
     def loc_(s,q,y,h): t=math.radians(24); return np.array([-75+q*math.cos(t)-h*math.sin(t),y,q*math.sin(t)+h*math.cos(t)])
     def carpos(s,i,f): dx,y=s.lanes[i]; p,a=s.up(75.+dx+.05*f,0,y); return p
@@ -155,8 +155,8 @@ class S15(Span):
         for i in range(30):
             bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=4,radius=1.); me=bpy.data.meshes.new('b'); bm.to_mesh(me); bm.free(); me.materials.append(bl); me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool)); o=bpy.data.objects.new('drop',me); S.s.collection.objects.link(o); z=r.uniform(.006,.011) if i%4 else r.uniform(.013,.021); o.scale=(z*r.uniform(1.,1.35),z,z*r.uniform(.85,1.))
             p0=np.array([r.uniform(74.7,76.2),r.uniform(-.85,-.05),r.uniform(.12,.62)]); v=np.array([r.uniform(.002,.008),r.normal(0,.0012),r.uniform(-.0015,.0012)]); w=r.normal(0,.02,3); S.anim(o,lambda f,p0=p0,v=v,w=w:(tuple(s.loc_(*(p0+v*f))),tuple(w*f)),0,N)
-        for q,y,h,e,c in((71.5,-2.2,1.0,42.,(.80,.9,1.)),(71.5,2.0,.8,40.,(.8,.9,1.))): l=light('AREA',tuple(s.loc_(q,y,h)),c,e,.35,target=tuple(s.loc_(75.2,-.2,.3))); l.visible_camera=False
-        l=light('AREA',tuple(s.loc_(77.5,-2.2,2.0)),(.45,.6,1.),9.,1.,target=tuple(s.loc_(75.,0,.3))); l.visible_camera=False
+        for q,y,h,e,c in((71.5,-1.2,1.3,13.,(.70,.85,1.)),(71.8,2.0,.8,26.,(.7,.85,1.)),(74.2,.9,1.1,5.,(1.,.05,.02)),(77.6,1.6,.3,20.,(1.,.42,.08))): l=light('AREA',tuple(s.loc_(q,y,h)),c,e,.35,target=tuple(s.loc_(75.2,-.2,.3))); l.visible_camera=False
+        l=light('AREA',tuple(s.loc_(77.5,-2.2,2.0)),(.40,.56,1.),4.,1.,target=tuple(s.loc_(75.,0,.3))); l.visible_camera=False
     def fx(s,im,fg,f,ca,cb):
         r=RNG(3); n=170; p0=np.stack([r.uniform(73.6,76.1,n),r.uniform(-1.2,.6,n),np.abs(r.normal(.0,.35,n))],1); t=math.radians(24); v=np.stack([r.uniform(0,.006,n),r.normal(0,.001,n),r.uniform(.0,.004,n)],1); q=p0+v*f; P=np.stack([-75+q[:,0]*math.cos(t)-q[:,2]*math.sin(t),q[:,1],q[:,0]*math.sin(t)+q[:,2]*math.cos(t)],1); tw=np.clip(np.sin(r.random(n)*6.28+f*r.uniform(.05,.3,n)),0,1)**3; splat(im,P,P,HEAD[None]*tw[:,None],.0009,ca,cb,gain=3.,minr=.45)
         m=1-fg; im=s.headglow(im,f,ca,m*.9+.1,.35,1.1); return s.spin(im,f*.3,m,.8,idx=range(8),rays=False)

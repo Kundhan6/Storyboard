@@ -11,7 +11,7 @@ def ground(cam,z=ZW):
     x,y=np.meshgrid((np.arange(cam.W)-cam.W/2+.5)/cam.fp,-(np.arange(cam.H)-cam.H/2+.5)/cam.fp); D=np.stack([x,y,-np.ones_like(x)],-1)@cam.rot.T; t=np.where(D[...,2]<-1e-4,(z-cam.loc[2])/np.minimum(D[...,2],-1e-4),1e5); return cam.loc[0]+D[...,0]*t,cam.loc[1]+D[...,1]*t,t*np.linalg.norm(D,axis=-1),D
 def reflect(layer,cam,t,mask,slope=.035,k=.55,tile=150.,n=7,seed=0):
     """layer: image of the mirrored lights seen by the same lens. the waves tear it into stripes"""
-    X,Y,d,D=ground(cam); gx,gy=_noise(); S=1024/tile; a=math.atan2(cam.rot[1,2],cam.rot[0,2]); out=np.zeros_like(layer,np.float32); L=layer.astype(np.float32); xx,yy=np.meshgrid(np.arange(cam.W,dtype=np.float32),np.arange(cam.H,dtype=np.float32)); el=np.arcsin(np.clip(-D[...,2]/np.linalg.norm(D,axis=-1),0,1)); fade=np.clip(1.6-d*cam.fp**-1*2.2,.35,1.)
+    X,Y,d,D=ground(cam); gx,gy=_noise(); S=1024/tile; a=math.atan2(cam.rot[1,2],cam.rot[0,2]); out=np.zeros((cam.H,cam.W,3),np.float32); L=layer.astype(np.float32); xx,yy=np.meshgrid(np.arange(cam.W,dtype=np.float32),np.arange(cam.H,dtype=np.float32)); el=np.arcsin(np.clip(-D[...,2]/np.linalg.norm(D,axis=-1),0,1)); fade=np.clip(1.6-d*cam.fp**-1*2.2,.35,1.)
     smp=lambda g,u,v:cv2.remap(g,((u*S)%1023).astype(np.float32),((v*S)%1023).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_WRAP)
     s1=smp(gy,X+t*1.5,Y+t*.9)+.8*smp(gx,X*2.3-t*2.1,Y*2.3+t*1.3)+.55*smp(gy,X*.31+t*.5,Y*.31-t*.4); s2=smp(gx,X-t*1.1,Y+t*1.2)+.7*smp(gy,X*2.1+t*1.7,Y*2.1)
     r=np.random.default_rng(3+seed)
