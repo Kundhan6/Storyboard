@@ -142,7 +142,9 @@ class S15(Span):
     def carpos(s,i,f): dx,y=s.lanes[i]; p,a=s.up(75.+dx+.05*f,0,y); return p
     def camf(s,f): k=f/52.; c=s.loc_(77.15-.10*k,-1.30+.16*k,.10+.02*k); t=s.loc_(75.18+.22*k,-.12,.255+.05*k); return dict(loc=c,tar=t,lens=42.,roll=.05,focus=float(np.linalg.norm(s.loc_(75.05+.02*f,-.10,.20)-c)))
     def build(s,S):
-        s.base(S,cars=8); N=s.n; o=mesh('teeth',*join([box((75.05,k*.46,-.055),(.5,.205,.13)) for k in range(-26,27)]+[box((74.62,0,-.04),(.42,25.6,.105))]),simple('teethm',(.11,.115,.125),.38,1.,fg=1),smooth=False); bevel(o,.012,2); o.parent=s.R[-1]; S.spin(S.rw,lambda f:f*.34,0,N); s.spinlights(S,(0,1,2,3),7000.)
+        s.base(S,cars=8); N=s.n; tm,t=new_mat('teethm'); co=t.n('ShaderNodeTexCoord').outputs['Object']; n=t.noise(co,7.,6,.68); n2=t.noise(t.v('MULTIPLY',co,(9.,34.,160.)),1.,4,.62); n3=t.noise(co,85.,4,.7); rr=t.sstep(.60,.76,t.m('ADD',n,t.m('MULTIPLY',t.m('SUBTRACT',n3,.5),.35))); gr=t.sstep(.50,.70,t.noise(t.v('ADD',co,(3.,5.,1.)),4.5,5,.6))          # worn steel: rust, wipe marks, grease
+        cc=t.mix(gr,t.mix(rr,(.20,.225,.26),(.045,.020,.012)),(.008,.009,.011)); kit.finish(t,pbr(t,cc,t.m('ADD',t.m('ADD',t.m('MULTIPLY',rr,.38),t.m('MULTIPLY',n2,.26)),.16),t.m('SUBTRACT',1.,t.m('MAXIMUM',rr,gr)),coat=t.m('MULTIPLY',gr,.6),normal=t.bump(t.m('ADD',t.m('ADD',n,t.m('MULTIPLY',n2,.12)),t.m('MULTIPLY',n3,.42)),.70,.006)),fg=1)
+        o=mesh('teeth',*join([box((75.05,k*.46,-.055),(.5,.205,.13)) for k in range(-26,27)]+[box((74.62,0,-.04),(.42,25.6,.105))]),tm,smooth=False); bevel(o,.016,3); o.parent=s.R[-1]; S.spin(S.rw,lambda f:f*.34,0,N); s.spinlights(S,(0,1,2,3),7000.)
         r=RNG(6); m,t=new_mat('grit'); co=t.n('ShaderNodeTexCoord').outputs['Object']; kit.finish(t,pbr(t,(.045,.045,.05),.55,0,normal=t.bump(t.noise(co,160.,4,.7),.8,.002)),fg=1)
         bl=simple('blood',(.62,.012,.008),.02,0.,coat=1.,fg=1,trans=.75,ior=1.36); s.dr=[]
         import bmesh
@@ -155,7 +157,7 @@ class S15(Span):
         for i in range(30):
             bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=4,radius=1.); me=bpy.data.meshes.new('b'); bm.to_mesh(me); bm.free(); me.materials.append(bl); me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool)); o=bpy.data.objects.new('drop',me); S.s.collection.objects.link(o); z=r.uniform(.006,.011) if i%4 else r.uniform(.013,.021); o.scale=(z*r.uniform(1.,1.35),z,z*r.uniform(.85,1.))
             p0=np.array([r.uniform(74.7,76.2),r.uniform(-.85,-.05),r.uniform(.12,.62)]); v=np.array([r.uniform(.002,.008),r.normal(0,.0012),r.uniform(-.0015,.0012)]); w=r.normal(0,.02,3); S.anim(o,lambda f,p0=p0,v=v,w=w:(tuple(s.loc_(*(p0+v*f))),tuple(w*f)),0,N)
-        for q,y,h,e,c in((71.5,-1.2,1.3,13.,(.70,.85,1.)),(71.8,2.0,.8,26.,(.7,.85,1.)),(74.2,.9,1.1,5.,(1.,.05,.02)),(77.6,1.6,.3,20.,(1.,.42,.08))): l=light('AREA',tuple(s.loc_(q,y,h)),c,e,.35,target=tuple(s.loc_(75.2,-.2,.3))); l.visible_camera=False
+        for q,y,h,e,c in((71.5,-1.2,1.3,13.,(.70,.85,1.)),(71.8,2.0,.8,26.,(.7,.85,1.)),(74.2,.9,1.1,5.,(1.,.05,.02)),(76.6,2.3,.05,1.3,(1.,.46,.18)),(77.3,-.9,-.35,3.2,(.42,.62,1.))): l=light('AREA',tuple(s.loc_(q,y,h)),c,e,.35,target=tuple(s.loc_(75.2,-.2,.3))); l.visible_camera=False
         l=light('AREA',tuple(s.loc_(77.5,-2.2,2.0)),(.40,.56,1.),4.,1.,target=tuple(s.loc_(75.,0,.3))); l.visible_camera=False
     def fx(s,im,fg,f,ca,cb):
         r=RNG(3); n=170; p0=np.stack([r.uniform(73.6,76.1,n),r.uniform(-1.2,.6,n),np.abs(r.normal(.0,.35,n))],1); t=math.radians(24); v=np.stack([r.uniform(0,.006,n),r.normal(0,.001,n),r.uniform(.0,.004,n)],1); q=p0+v*f; P=np.stack([-75+q[:,0]*math.cos(t)-q[:,2]*math.sin(t),q[:,1],q[:,0]*math.sin(t)+q[:,2]*math.cos(t)],1); tw=np.clip(np.sin(r.random(n)*6.28+f*r.uniform(.05,.3,n)),0,1)**3; splat(im,P,P,HEAD[None]*tw[:,None],.0009,ca,cb,gain=3.,minr=.45)
