@@ -109,7 +109,7 @@ def crazed(n,seed,asp,hot):
     r=RNG(seed); m=n//2; p=r.random((n,2)); h=np.array(hot)[r.integers(0,len(hot),m)]; p[:m]=h+r.normal(0,1,(m,2))*np.array([.085,.16]); p=np.clip(p,.004,.996); S_=np.array([asp,1.]); q=np.vstack([p]+[p*np.array(a)+np.array(b) for a,b in(((-1,1),(0,0)),((-1,1),(2,0)),((1,-1),(0,0)),((1,-1),(0,2)))])*S_; V=Voronoi(q); return [(p[i],V.vertices[V.regions[V.point_region[i]]]/S_) for i in range(n)]
 class S22(Down):
     """inside the first car. the grains come through the glass, the seats, and out at the back"""
-    n=56; fstop=2.4; ratio=1.6; spp=22; spd=.30; O=np.array([-116.,1.2,0.]); hit=18; clip=.02; hits=((18,.62,.55),(20,.30,.62),(23,.80,.35),(25,.45,.30),(28,.15,.45),(29,.70,.80))
+    n=54; fstop=2.4; ratio=1.6; spp=22; spd=.30; O=np.array([-116.,1.2,0.]); hit=18; clip=.02; hits=((18,.62,.55),(20,.30,.62),(23,.80,.35),(25,.45,.30),(28,.15,.45),(29,.70,.80))
     def u(s,f): return usel(-60.)+1.35*min(f,24.)+.55*max(f-24.,0.)
     def grains(s):
         r=RNG(33); L=[]
