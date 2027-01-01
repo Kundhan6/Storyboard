@@ -266,7 +266,7 @@ class S23(Down):
     def finishk(s,f): return dict(exp=1.30,bloom=.18,contrast=1.10)
 _TP={}
 def tailpath():
-    if 't' not in _TP: _TP['t']=path([(-1750,0,13.4),(-1000,0,13.4),(-420,0,13.4),(-200,0,13.4),(-110,0,13.4),ramp(3,0,13.2),ramp(40,0,13.2),(-12,0,43.),(6,.3,42.),(24,.6,37.5),(42,1,31.),(60,1,24.)])
+    if 't' not in _TP: _TP['t']=path([(-1750,0,13.4),(-1000,0,13.4),(-420,0,13.4),(-200,0,13.4),(-110,0,13.4),ramp(3,0,13.2),ramp(40,-3,13.2),(-27,-15,49.),(-10,-22,56.),(8,-17,53.),(24,-5.5,42.),(40,.6,32.),(58,2.,22.5)])
     return _TP['t']
 class S25(Span):
     """out of the tail, out of the sky. the far road hits her, not the other way round"""
@@ -293,9 +293,10 @@ class S25(Span):
     def fx(s,im,fg,f,ca,cb):
         m=fgm(fg); C=tailpath(); D=drag(760.); W=2.5; it=lambda q:int(np.argmin(np.abs(C[:,0]-38.)))-q*W/2.
         def sp(q): i=it(q); k=int(math.floor(i)); w=i-k; A=C[k-383:k+1]; B=C[k-382:k+2]; return A*(1-w)+B*w
-        h=s.shutter/2; A=D.place(sp(f-h),f/24.,.2,jit=.22); B=D.place(sp(f+h),f/24.,.2,jit=.22); P,c,sz,b,sd,ph,nr=A; k=P[:,0]>-260; b=b*shade(P,nr,s.cm.loc,.22,.40); d=np.zeros_like(im); splat(d,P[k],B[0][k],(c*b[:,None])[k],sz[k],ca,cb,fog=dict(rho=.0009,H=60.,base=.0006),mask=m,gain=1.7,minr=.6)
-        r=RNG(4); n=700; q=max(f+1.,0); v=r.normal(0,1,(n,3))*np.array([.45,.42,.42])+np.array([1.1,0,-.1]); base=np.array([36.,0,31.4])+r.normal(0,.8,(n,3)); PP=lambda e:base+v*((1-math.exp(-(q+e)*.075))/.075)+np.outer(np.full(n,-W*max(q+e-10.,0)*.6),[1,0,-.0])+np.array([0,0,.25*max(q+e-10,0)]); splat(d,PP(-h),PP(h),np.where((r.random(n)<.18)[:,None],BLUE,np.where((r.random(n)<.5)[:,None],HOT,RED))*(r.uniform(.4,1.2,n)*math.exp(-q/30.))[:,None],.13,ca,cb,mask=m,gain=1.8,minr=.6)     # she tears through the last grains, they swing back into line
-        im=im+d+air(d,s.cm,.12)*(m*.8+.2)[...,None]; L=[]
+        h=s.shutter/2; A=D.place(sp(f-h),f/24.,.2,jit=.22); B=D.place(sp(f+h),f/24.,.2,jit=.22); P,c,sz,b,sd,ph,nr=A; k=P[:,0]>-260; b=b*shade(P,nr,s.cm.loc,.22,.40); d=np.zeros_like(im); splat(d,P[k],B[0][k],(c*b[:,None])[k],sz[k],ca,cb,fog=dict(rho=.0009,H=60.,base=.0006),mask=m,gain=1.35,minr=.5)
+        r=RNG(4); n=420; q=max(f+1.,0); an=r.random(n)*6.283; rg=r.random(n); tw=.05*np.sin(an*3.+rg*5.); ca_,sa_=np.cos(an+.5*rg),np.sin(an+.5*rg); v=np.stack([.35+1.05*rg+r.normal(0,.05,n),(.10+.30*rg**1.5+tw)*ca_,(.10+.30*rg**1.5+tw)*sa_-.04],1)+r.normal(0,.014,(n,3)); R0=2.3+.5*r.random(n); base=np.stack([36.-3.5*(1-rg),R0*ca_,31.4+R0*sa_],1)+r.normal(0,.10,(n,3));          # the ring opens like a hand
+        PP=lambda e:base+v*((1-math.exp(-(q+e)*.075))/.075)+np.outer(np.full(n,-W*max(q+e-10.,0)*.6),[1,0,-.0])+np.array([0,0,.25*max(q+e-10,0)]); splat(d,PP(-h),PP(h),np.where((r.random(n)<.10)[:,None],BLUE*np.array([.2,.8,1.]),np.where((r.random(n)<.5)[:,None],HOT,RED))*(r.uniform(.4,1.2,n)*math.exp(-q/30.))[:,None],.075,ca,cb,mask=m,gain=1.35,minr=.5)     # she tears through the last grains, they swing back into line
+        im=im+d+air(d,s.cm,.05)*np.array([1.,.5,.5])*(m*.8+.2)[...,None]; L=[]
         for i,(x,y,z,R) in enumerate([(-20.,-6.,27.,7.),(-34.,5.,24.,8.),(-50.,0.,20.,9.)]): L+=[((x+3*math.sin(j*2.+i),y+3*math.cos(j*3.+i),z+j*2.7+((f*.12+i)%2.)),R*(.75-.10*j),1.0-.20*j,.8,i*9.+j*3.,f*.035) for j in range(4)]
         im=draw(im,s.cm,L,mask=m,steps=22,octv=4,st=3,gain=.8); im=glow(im,s.cm,np.array([-22.,0,31.]),ORANGE,17.,.22+.05*math.sin(f*.9),m*.6+.4)
         t=f-s.LD
@@ -338,7 +339,7 @@ class S26(Span):
             if t<0: continue
             p=s.dp(d,f); v=p-s.dp(d,f-1); R=d[3]
             if p[2]>-30.:
-                g=RNG(int(d[4]*50)); w=g.normal(0,.20,(20,3))*R; E_=[(p-v*.42*j+w[j]*(.4+.12*j)+np.array([0,0,.02*j*j]),R*(.62+.25*math.sin(j*1.9+d[4]))*(1.-.030*j)*(.75+.05*min(j,8)),max(1.15-.115*j,0.),2.2*(1-.042*j),d[4]+j*.31,f*.06) for j in range(20)]; K.append(E_); ly=glow(ly,cm,p,ORANGE,R*3.6,.26); r=glow(r,cm,WX.mirror(p[None]),ORANGE,R*3.,4.0); g=RNG(int(d[4]*100)); n=60; a=g.uniform(0,30,n); e=np.array([s.dp(d,f-u) for u in a]); e=e+g.normal(0,.10,(n,3))*a[:,None]; ly=splat(ly,e-v*h,e+v*h,np.array([1.,.40,.09])[None]*np.exp(-a/12.)[:,None],.07,ca,cb,gain=5.,minr=.6)
+                g=RNG(int(d[4]*50)); ph_=g.random(3)*6.28; E_=[(p-v*.20*j+np.array([math.sin(j*.35-f*.5+ph_[0]),math.sin(j*.29-f*.43+ph_[1]),0])*R*.030*j+np.array([0,0,.005*j*j]),R*(.50+.10*math.sin(j*.8+f*.9+ph_[2]))*(1.-.021*j)*(.8+.02*min(j,10)),max(1.12-.052*j,0.),1.0*(1-.022*j),d[4]+j*.12,f*.06) for j in range(40)]; K.append(E_); ly=glow(ly,cm,p,ORANGE,R*3.6,.26); r=glow(r,cm,WX.mirror(p[None]),ORANGE,R*3.,4.0); g=RNG(int(d[4]*100)); n=60; a=g.uniform(0,30,n); e=np.array([s.dp(d,f-u) for u in a]); e=e+g.normal(0,.10,(n,3))*a[:,None]; ly=splat(ly,e-v*h,e+v*h,np.array([1.,.40,.09])[None]*np.exp(-a/12.)[:,None],.07,ca,cb,gain=5.,minr=.6)
             else:
                 te=f-(d[0]+(d[2][2]+math.sqrt(d[2][2]**2+4*.0085*(d[1][2]+30)))/(2*.0085))
                 if 0<=te<30: c=s.dp(d,f-te); c[2]=-30.; g=RNG(int(d[4]*77)); n=700; an=g.random(n)*6.283; u=np.abs(g.normal(0,.10,n))*R**.5; u=u+.035*g.random(n)*R**.5; vz=g.uniform(.03,.50,n)**1.0*g.uniform(.3,1.,n)*R**.5*np.exp(-(u/.34)**2); q=lambda te:c+np.stack([np.cos(an)*u*te,np.sin(an)*u*te,np.maximum(vz*te-.0085*te*te,0)],1); ly=splat(ly,q(te-.5),q(te+.5),(np.array([.60,.62,.70])*.35+ORANGE*.30)[None]*math.exp(-te/9.)*g.uniform(.2,1.,n)[:,None],.07,ca,cb,gain=.62,minr=.42); ly=glow(ly,cm,c+np.array([0,0,2.+.12*te]),np.array([.55,.42,.40]),2.2+.22*te,.10*math.exp(-te/12.)); r=glow(r,cm,c[None],ORANGE,3.,2.*math.exp(-te/5.))
