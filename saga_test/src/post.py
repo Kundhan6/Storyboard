@@ -87,7 +87,7 @@ def finish(img,fr=0,shot='',exp=1.,bloom=.16,streak=.02,hal=.05,vig=.30,sat=1.04
 ORDER=['01','02','03','04','05','30','06','07','08','09','10','11','12','13','14','15','16','17','18','19','20','21','22','23','24','25','26']
 def put_label(o,txt):
     txt='%02d'%(ORDER.index(txt)+1) if txt in ORDER else txt
-    H,W=o.shape[:2]; m=np.zeros((H,W),np.uint8); cv2.putText(m,txt,(34,H-28),cv2.FONT_HERSHEY_SIMPLEX,.62,255,1,cv2.LINE_AA); y0,x1=H-70,120; k=m[y0:,:x1].astype(np.float32)/255; sh=np.clip(cv2.GaussianBlur(k,(0,0),5)*5.,0,1)*.45; r=o[y0:,:x1].astype(np.float32)*(1-sh[...,None]); r=r*(1-.72*k[...,None])+225*.72*k[...,None]; o[y0:,:x1]=np.clip(r,0,255).astype(np.uint8)
+    H,W=o.shape[:2]; m=np.zeros((H,W),np.uint8); cv2.putText(m,txt,(34,H-28),cv2.FONT_HERSHEY_SIMPLEX,.62,255,1,cv2.LINE_AA); y0,x1=H-70,120; k=m[y0:,:x1].astype(np.float32)/255; bg=cv2.GaussianBlur(o[y0:,:x1].astype(np.float32).mean(2)/255,(0,0),8); sh=np.clip(cv2.GaussianBlur(k,(0,0),5)*5.,0,1)*(.45+.42*np.clip((bg-.30)/.25,0,1)); r=o[y0:,:x1].astype(np.float32)*(1-sh[...,None]); r=r*(1-.72*k[...,None])+225*.72*k[...,None]; o[y0:,:x1]=np.clip(r,0,255).astype(np.uint8)
 def load(path,W=FW,H=FH):
     import OpenEXR
     f=OpenEXR.File(path); r={}
