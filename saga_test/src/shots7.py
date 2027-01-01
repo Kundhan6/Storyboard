@@ -10,9 +10,12 @@ def roadm(fg): return np.clip(1-np.abs(fg-.8)/.10,0,1)*(fg>.5)
 def flip(P,ramp_=False):
     if not ramp_: Q=P.copy(); Q[:,2]=-Q[:,2]; return Q
     d=(P-np.array([-75.,0,0]))@UNRM; return P-2*np.outer(d,UNRM)
-def rampsmear(r,cam):
+def rampsmear(r,cam,im=None):
     """rough wet asphalt that faces us: long soft vertical streaks"""
-    H,W=r.shape[:2]; f=cv2.resize(r.astype(np.float32),(W//2,H//4),interpolation=cv2.INTER_AREA); f=cv2.GaussianBlur(f,(0,0),sigmaX=2.2,sigmaY=11.)*.55+cv2.GaussianBlur(f,(0,0),sigmaX=9.,sigmaY=34.)*.75; f=cv2.resize(f,(W,H),interpolation=cv2.INTER_CUBIC); g=RNG(5).standard_normal((H//10,W//22)).astype(np.float32); g=cv2.resize(cv2.GaussianBlur(g,(0,0),1.),(W,H),interpolation=cv2.INTER_CUBIC); return np.maximum(f,0)*np.clip(.8+.45*g,.3,1.6)[...,None]*.42*np.array([1.,.45,.5])
+    H,W=r.shape[:2]; f=cv2.resize(r.astype(np.float32),(W//2,H//4),interpolation=cv2.INTER_AREA); f=cv2.GaussianBlur(f,(0,0),sigmaX=2.2,sigmaY=11.)*.55+cv2.GaussianBlur(f,(0,0),sigmaX=9.,sigmaY=34.)*.75; f=cv2.resize(f,(W,H),interpolation=cv2.INTER_CUBIC); g=RNG(5).standard_normal((H//10,W//22)).astype(np.float32); g=cv2.resize(cv2.GaussianBlur(g,(0,0),1.),(W,H),interpolation=cv2.INTER_CUBIC); o=np.maximum(f,0)*np.clip(.8+.45*g,.3,1.6)[...,None]*.42*np.array([1.,.20,.20])
+    if im is None: return o
+    l=im.max(-1).astype(np.float32); q=(l+.002)/(cv2.GaussianBlur(l,(0,0),9.)+.002); o=o*np.clip(q,.25,2.2)[...,None]**1.5          # the grain of the asphalt breaks the shine
+    p=o.max(-1,keepdims=True); return o*(1/(1+p/.20))                                                                                    # never brighter than the dragon itself
 def hingemask(cam,flat=True):
     """which road pixels belong to the flat road, which to the raised leaf"""
     X,Y,d,D=WX.ground(cam,0.); m=((X<-75.)&(D[...,2]<-1e-4)).astype(np.float64); return m if flat else 1-m
@@ -67,7 +70,7 @@ class Down(Span):
         if on is not None: b=b*on(P,sd,ph)
         m=fgm(fg) if mask is None else mask; F=dict(rho=.0009,H=60.,base=.0006); d=np.zeros_like(im); splat(d,P,B[0],c*b[:,None],sz*.75*grow,ca,cb,fog=F,mask=m,gain=gain,minr=.6); o=d+air(d,s.cm,.10)*(m*.85+.15)[...,None]
         if refl:
-            r1=np.zeros_like(im);r2=np.zeros_like(im); k=P[:,0]>-1e9; splat(r1,flip(P),flip(B[0]),c*b[:,None],sz,ca,cb,gain=gain*1.3,minr=1.); splat(r2,flip(P,True),flip(B[0],True),c*b[:,None],sz,ca,cb,gain=gain*1.3,minr=1.); hm=hingemask(s.cm); rm=roadm(fg); o=o+WX.reflect(r1,s.cm,1.,rm*hm,slope=.055,k=.75,tile=9.,n=9)+rampsmear(r2,s.cm)*(rm*(1-hm))[...,None]
+            r1=np.zeros_like(im);r2=np.zeros_like(im); k=P[:,0]>-1e9; splat(r1,flip(P),flip(B[0]),c*b[:,None],sz,ca,cb,gain=gain*1.3,minr=1.); splat(r2,flip(P,True),flip(B[0],True),c*b[:,None],sz,ca,cb,gain=gain*1.3,minr=1.); hm=hingemask(s.cm); rm=roadm(fg); o=o+WX.reflect(r1,s.cm,1.,rm*hm,slope=.055,k=.75,tile=9.,n=9)+rampsmear(r2,s.cm,im)*(rm*(1-hm))[...,None]
         return o
 class S21(Down):
     """it comes down the ramp like a train. the first driver brakes"""
@@ -98,6 +101,10 @@ class S21(Down):
 def voronoi(w,h,n,seed):
     from scipy.spatial import Voronoi
     r=RNG(seed); p=r.random((n,2)); c=np.array([.62,.55]); p[:n//2]=c+r.normal(0,.17,(n//2,2)); p=np.clip(p,.004,.996); q=np.vstack([p]+[p*np.array(a)+np.array(b) for a,b in(((-1,1),(0,0)),((-1,1),(2,0)),((1,-1),(0,0)),((1,-1),(0,2)))]); V=Voronoi(q); return [(p[i],V.vertices[V.regions[V.point_region[i]]]) for i in range(n)]
+def crazed(n,seed,asp,hot):
+    """safety glass: crumbs, finest around the places that are hit"""
+    from scipy.spatial import Voronoi
+    r=RNG(seed); m=n//2; p=r.random((n,2)); h=np.array(hot)[r.integers(0,len(hot),m)]; p[:m]=h+r.normal(0,1,(m,2))*np.array([.085,.16]); p=np.clip(p,.004,.996); S_=np.array([asp,1.]); q=np.vstack([p]+[p*np.array(a)+np.array(b) for a,b in(((-1,1),(0,0)),((-1,1),(2,0)),((1,-1),(0,0)),((1,-1),(0,2)))])*S_; V=Voronoi(q); return [(p[i],V.vertices[V.regions[V.point_region[i]]]/S_) for i in range(n)]
 class S22(Down):
     """inside the first car. the grains come through the glass, the seats, and out at the back"""
     n=56; fstop=2.4; ratio=1.6; spp=22; spd=.30; O=np.array([-116.,1.2,0.]); hit=18; clip=.02; hits=((18,.62,.55),(20,.30,.62),(23,.80,.35),(25,.45,.30),(28,.15,.45),(29,.70,.80))
@@ -117,27 +124,48 @@ class S22(Down):
             def seat(X,Y,Z):
                 Z=Z+.17
                 y=np.abs(Y-sy); x0=-.42-.30*(Z-.6); b=np.maximum(np.maximum(np.abs(X-x0)-.075-.03*np.clip((y-.14)/.1,0,1),y-(.245-.05*np.clip((Z-.88)/.2,0,1))),np.abs(Z-.70)-.38)-.03; h=np.maximum(np.maximum(np.abs(X+.60)-.045,y-.095),np.abs(Z-1.20)-.055)-.030; return smin(b,h,.03)+.004*np.cos((Z-.5)*46)*(y<.15)
-            v,f=mc(seat,(-.95,-.15,sy-.32,sy+.32,.08,1.20),.012); mesh('seat',T(v),f,lea[0]); 
+            v,f=mc(seat,(-.95,-.15,sy-.32,sy+.32,.08,1.20),.012); ls_=bpy.data.materials.get('leas') or simple('leas',(.0075,.0075,.009),.72,fg=1,spec=.16,normal=None); mesh('seat',T(v),f,ls_); 
             for q in(-.05,.05): mesh('st',*(lambda a:(T(a[0]),a[1]))(tube([(-.56,sy+q,.85),(-.60,sy+q,1.00)],.007,8)),me)
-        def dash(X,Y,Z): zt=.875+.045*np.exp(-((Y-.37)/.22)**2)-.10*np.clip((X-.75)/.4,0,1)*0; return np.maximum(np.maximum(np.abs(X-.80)-.26+.10*np.clip((.86-Z)/.2,0,1),np.abs(Y)-.80),np.abs(Z-(zt-.15))-.15)-.02
-        v,f=mc(dash,(.45,1.15,-.9,.9,.5,1.0),.014); mesh('dash',T(v),f,lea[0]); import garage as GA; GA.panel('dscr',tuple(T((.50,-.04,.90))),.34,.15,-math.pi/2,-.30,GA.scrmat('dscr',GA.side(ROOT+'/mon/side12.exr',12,680,300),1.1)); [setattr(n_.inputs['Value'],'default_value',1.) for mm in('dscr','gplast') for n_ in bpy.data.materials[mm].node_tree.nodes if n_.type=='OUTPUT_AOV']; mesh('dscr2',*box(tuple(T((.555,.37,.905))),(.010,.24,.06),(0,-.25,0)),emis('dscr2',(1.,.12,.04),.8,fog=False,fg=1),smooth=False)
+        def dash(X,Y,Z):
+            hood=np.exp(-((Y-.37)/.20)**4); zt=.845+.065*hood*np.clip((1.0-X)/.25,0,1)-.075*np.clip((.74-X)/.20,0,1)**2*(1-.55*hood)-.03*np.clip((X-.85)/.25,0,1)+.010*np.cos(Y*3.)
+            d=np.maximum(np.maximum(np.abs(X-.80)-.26+.13*np.clip((.80-Z)/.2,0,1),np.abs(Y)-.80),np.abs(Z-(zt-.15))-.15)-.02
+            d=np.maximum(d,-(np.maximum(np.abs(Z-.735)-.006,.60-X+0*Y-.10)))                                                                     # seam
+            for yv in(-.66,-.30): d=np.maximum(d,-(np.maximum(np.sqrt((Y-yv)**2+(Z-.785)**2)-.044,X-.66)))
+            return d
+        v,f=mc(dash,(.45,1.15,-.9,.9,.5,1.0),.0085); ld,t=new_mat('lead'); co=t.n('ShaderNodeTexCoord').outputs['Object']; vo=t.n('ShaderNodeTexVoronoi'); t.put(vo.inputs['Vector'],co); t.put(vo.inputs['Scale'],260.); kit.finish(t,pbr(t,(.0052,.0052,.0062),.58,0,coat=.04,crough=.4,spec=.26,normal=t.bump(t.m('ADD',vo.outputs['Distance'],t.m('MULTIPLY',t.noise(co,14.,4,.6),1.2)),.55,.004)),fg=1); mesh('dash',T(v),f,ld)
+        for yv in(-.66,-.30):
+            a_=np.linspace(0,2*np.pi,33)[:-1]; mesh('vr',*(lambda q:(T(q[0]),q[1]))(tube(np.stack([0*a_+.560,yv+.045*np.cos(a_),.785+.045*np.sin(a_)],1),.0045,8,closed=True)),me); mesh('vb',*(lambda q:(T(q[0]),q[1]))(join([box((.585,yv,.785+k_*.020),(.030,.082-.012*abs(k_)*2,.0035),(0,.35,0)) for k_ in(-1,0,1)])),pl)
+        mesh('dline',*(lambda q:(T(q[0]),q[1]))(tube([(.560,-.77,.842),(.556,-.50,.846),(.556,-.17,.846)],.0016,6)),emis('dline',(.10,.62,1.),2.2,fog=False,fg=1)); import garage as GA; GA.panel('dscr',tuple(T((.50,-.04,.90))),.34,.15,-math.pi/2,-.30,GA.scrmat('dscr',GA.side(ROOT+'/mon/side12.exr',12,680,300),1.1)); [setattr(n_.inputs['Value'],'default_value',1.) for mm in('dscr','gplast') for n_ in bpy.data.materials[mm].node_tree.nodes if n_.type=='OUTPUT_AOV']; mesh('dscr2',*box(tuple(T((.555,.37,.905))),(.010,.24,.06),(0,-.25,0)),emis('dscr2',(1.,.12,.04),.8,fog=False,fg=1),smooth=False)
         a=np.linspace(0,2*np.pi,41)[:-1]; ti=.42; ring=np.stack([.36+.165*np.sin(a)*math.sin(ti)*1.,.37+.175*np.cos(a),.905+.165*np.sin(a)*math.cos(ti)],1); mesh('whl',*(lambda q:(T(q[0]),q[1]))(tube(ring,.015,10,closed=True)),lea[0]); mesh('whl2',*(lambda q:(T(q[0]),q[1]))(join([beam((.37,.37,.90),(.36,.37+.16*c,.905+.02),.03,.02) for c in(-1,1)]+[box((.375,.37,.90),(.04,.12,.08))])),pl)
         P=[]                                                                                                              # pillars, roof, mirror
-        for sg in(-1,1): P+=[tube([(1.04,sg*.78,.93),(.66,sg*.70,1.16),(.28,sg*.60,1.345),(-.2,sg*.585,1.39)],.036,10),tube([(-.12,sg*.60,1.385),(-.20,sg*.80,.92)],.045,10),box((.1,sg*.88,.62),(1.9,.10,.62)),box((-1.1,sg*.88,.62),(.9,.10,.70))]
-        P+=[box((-.55,0,1.415),(1.65,1.22,.05)),tube([(.27,-.62,1.352),(.27,.62,1.352)],.034,10),box((.42,-.02,.60),(.9,.22,.34))]; mesh('cab',*(lambda q:(T(q[0]),q[1]))(join(P)),pl,smooth=False); mesh('mir',*box(tuple(T((.36,0,1.285))),(.035,.22,.062),(0,.15,0)),pl,smooth=False)
+        for sg in(-1,1): P+=[tube([(1.04,sg*.78,.93),(.66,sg*.70,1.16),(.28,sg*.60,1.345),(-.2,sg*.585,1.39)],.036,10),tube([(-.12,sg*.60,1.385),(-.20,sg*.80,.92)],.045,10),]
+        for sg in(-1,1):
+            def door(X,Y,Z,sg=sg): y=Y*sg; zt=.905+.03*np.clip((-.2-X)/.8,0,1); b=np.maximum(np.maximum(np.abs(X+.30)-1.36,np.abs(y-.875)-.035+.02*np.clip((Z-.84)/.07,0,1)**2),np.abs(Z-(zt-.30))-.30)-.018; a=np.maximum(np.maximum(np.abs(X+.18)-.34,np.abs(y-.80)-.030),np.abs(Z-.70)-.014)-.022; d=smin(b,a,.05); return np.maximum(d,-(np.maximum(np.abs(Z-.80)-.0045,y-.845)))
+            v,f=mc(door,(-1.72,1.12,min(sg*.68,sg*1.0),max(sg*.68,sg*1.0),.25,1.02),.0135); mesh('door',T(v),f,ld)
+        def roof(X,Y,Z): z0=1.400+.016*(1-(Y/.62)**2)-.030*np.clip((X+.02)/.30,0,1)**2; d=np.maximum(np.maximum(np.abs(X+.55)-.84,np.abs(Y)-.63),np.abs(Z-z0-.03)-.03)-.008; return np.maximum(d,-(np.maximum(np.abs(X+.34)-.004,Z-z0+.002)))
+        v,f=mc(roof,(-1.45,.36,-.70,.70,1.33,1.50),.0125); hl=GA.cloth('hl',(.0085,.0085,.0105),.15); [setattr(n_.inputs['Value'],'default_value',1.) for n_ in hl.node_tree.nodes if n_.type=='OUTPUT_AOV']; mesh('roof',T(v),f,hl)
+        rb=lambda c,hh,rr:(lambda X,Y,Z:np.sqrt(np.maximum(np.abs(X-c[0])-hh[0],0)**2+np.maximum(np.abs(Y-c[1])-hh[1],0)**2+np.maximum(np.abs(Z-c[2])-hh[2],0)**2)-rr)
+        for sg in(-1,1): v,f=mc(rb((.14,sg*.33,1.362),(.060,.155,.0005),.0105),(.05,.23,sg*.33-.19,sg*.33+.19,1.335,1.39),.0055); mesh('visor',T(v),f,ld)
+        v,f=mc(lambda X,Y,Z:smin(rb((.345,0,1.272),(.006,.092,.018),.0165)(X,Y,Z),GA.cap((X,Y,Z),(.352,0,1.285),(.315,0,1.365),.010,.014),.012),(.29,.40,-.125,.125,1.225,1.385),.005); mesh('mirb',T(v),f,pl); mg=simple('mglass',(.62,.68,.74),.03,1.,fg=1); v,f=mc(rb((.3215,0,1.272),(.0005,.088,.0145),.0115),(.305,.345,-.11,.11,1.24,1.305),.004); mesh('mirg',T(v)*1.,f,mg)
+        P+=[tube([(.27,-.62,1.352),(.27,.62,1.352)],.026,10),box((.42,-.02,.56),(.9,.20,.30))]; mesh('cab',*(lambda q:(T(q[0]),q[1]))(join(P)),pl,smooth=False)
         # the driver: a black shape against the light
         cl=GA.cloth('drv',(.012,.013,.017)); GA.figure('DRV',dict(hip=T((-.20,.37,.50)),chest=T((-.27,.37,.90)),neck=T((-.25,.37,1.03)),head=T((-.22,.37,1.17)),shL=T((-.27,.56,.965)),shR=T((-.27,.18,.965)),elL=T((-.02,.62,.80)),elR=T((-.02,.12,.80)),wrL=T((.30,.52,.93)),wrR=T((.30,.22,.93)),face=(1,0,0)),cl,False,11); hd=GA.plain(tuple(T((-.215,.37,1.165))),math.pi/2+.10,.04)
+        
+        def helm(X,Y,Z):
+            x=X+.222; y=np.abs(Y-.37); z=Z-1.192; e=(np.sqrt((x/.128)**2+(y/.104)**2+(z/.118)**2)-1)*.108; lo=-.012-.045*np.clip((-x-.02)/.08,0,1)+.05*np.clip((x-.03)/.08,0,1); d=np.maximum(e,lo-z)-.004; ridge=np.maximum(np.maximum(e-.008,y-.018),.03-z)-.003; rail=np.maximum(np.maximum(e-.010,np.abs(z-.022)-.009),np.abs(x)-.085)-.002; cup=np.maximum(np.sqrt((x-.004)**2*1.1+(z+.040)**2*.8)-.040,np.abs(y-.098)-.016)-.008; return np.minimum(np.minimum(smin(d,ridge,.006),rail),cup)
+        v,f=mc(helm,(-.38,-.06,.22,.52,1.06,1.33),.0055); hm_=simple('helm',(.010,.011,.013),.38,fg=1); mesh('helm',T(v),f,hm_); a_=np.linspace(0,2*np.pi,29)[:-1]; mesh('coll',*(lambda q:(T(q[0]),q[1]))(tube(np.stack([-.245+.078*np.cos(a_),.37+.084*np.sin(a_),1.030+.018*np.cos(a_)],1),.024,10,closed=True)),cl); mesh('hled',*box(tuple(T((-.240,.2445,1.150))),(.014,.003,.004)),emis('hled',(.10,.62,1.),9.,fog=False,fg=1),smooth=False)
         for mm in(cl,)+tuple(q for q in hd.data.materials): 
             for n in mm.node_tree.nodes:
                 if n.type=='OUTPUT_AOV': n.inputs['Value'].default_value=1.
         # the windscreen, already in pieces
         gm,t=new_mat('wglass'); tr=t.n('ShaderNodeBsdfTransparent'); tr.inputs[0].default_value=(.86,.93,.95,1); g=t.n('ShaderNodeBsdfGlossy'); g.inputs[0].default_value=(1,1,1,1); g.inputs[1].default_value=.03; mx=t.n('ShaderNodeMixShader'); fr=t.n('ShaderNodeFresnel'); fr.inputs[0].default_value=1.5; t.L(t.m('ADD',t.m('MULTIPLY',fr.outputs[0],.8),.02),mx.inputs[0]); t.L(tr.outputs[0],mx.inputs[1]); t.L(g.outputs[0],mx.inputs[2]); kit.finish(t,mx.outputs[0],fog=False,fg=0)
-        em,t=new_mat('wedge'); kit.finish(t,pbr(t,(.35,.55,.55),.12,0,coat=1.),fog=False,fg=1); A0=np.array([1.02,0,.945]);A1=np.array([.30,0,1.335]); up=A1-A0; nn=np.array([up[2],0,-up[0]]); nn/=np.linalg.norm(nn); r=RNG(3); 
-        for c,poly in voronoi(1,1,300,5):
+        em,t=new_mat('wedge'); tl=t.n('ShaderNodeBsdfTranslucent'); tl.inputs[0].default_value=(.80,.95,1.,1); gs=t.n('ShaderNodeBsdfGlossy'); gs.inputs[0].default_value=(.8,.95,1.,1); gs.inputs[1].default_value=.12; mx=t.n('ShaderNodeMixShader'); mx.inputs[0].default_value=.45; t.L(tl.outputs[0],mx.inputs[1]); t.L(gs.outputs[0],mx.inputs[2]); kit.finish(t,mx.outputs[0],fog=False,fg=1); A0=np.array([1.02,0,.945]);A1=np.array([.30,0,1.335]); up=A1-A0; nn=np.array([up[2],0,-up[0]]); nn/=np.linalg.norm(nn); r=RNG(3); 
+        pt=lambda q:A0+up*q[1]+np.array([0,(q[0]-.5)*2*(.74-.14*q[1]),0])+nn*(.045*math.sin(q[1]*math.pi)); gu,gv=np.meshgrid(np.linspace(0,1,13),np.linspace(0,1,13)); wv=np.array([pt((a_,b_)) for a_,b_ in zip(gu.ravel(),gv.ravel())]); wf=[(13*j+i,13*j+i+1,13*j+i+14,13*j+i+13) for j in range(12) for i in range(12)]; pane=mesh('pane',T(wv),np.array(wf),gm); S.vis(pane,lambda f:f<s.hit,0,N)          # whole until the first hit
+        for c,poly in crazed(430,5,3.0,[(x,y) for h,x,y in s.hits[:4]]):
             pt=lambda q:A0+up*q[1]+np.array([0,(q[0]-.5)*2*(.74-.14*q[1]),0])+nn*(.045*math.sin(q[1]*math.pi)); C0=pt(c); V=np.array([pt(c+(q-c)*.985)-C0 for q in poly]); th=.005; V=np.vstack([V+nn*th/2,V-nn*th/2]); n=len(poly); F=[tuple(range(n)),tuple(range(2*n-1,n-1,-1))]+[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]
             o=mesh('gl',V,F,gm,smooth=False); o.data.materials.append(em); o.data.polygons.foreach_set('material_index',np.array([0,0]+[1]*n,np.int32)); 
             tb=min(h+np.hypot((c[0]-x)*1.5,c[1]-y)*46. for h,x,y in s.hits)+r.uniform(0,3); vv=np.array([-r.uniform(.02,.085),r.normal(0,.010)+(c[0]-.5)*.03,r.normal(.004,.010)]); w=r.normal(0,.11,3); fly=r.random()<.82 or tb<24
-            S.anim(o,lambda f,C0=C0,vv=vv,w=w,tb=tb,fly=fly:(tuple(T(C0+(vv*max(f-tb,0)+np.array([0,0,-.0004])*max(f-tb,0)**2)*fly)),tuple(w*max(f-tb,0)*fly)),0,N)
+            S.vis(o,lambda f:f>=s.hit,0,N); S.anim(o,lambda f,C0=C0,vv=vv,w=w,tb=tb,fly=fly:(tuple(T(C0+(vv*max(f-tb,0)+np.array([0,0,-.0004])*max(f-tb,0)**2)*fly)),tuple(w*max(f-tb,0)*fly)),0,N)
         # the grains: real units, coming straight at us
         lm=emis('dlamp',(1.,.05,.014),24.,fog=False,fg=1); lb=emis('dlampb',(.06,.28,1.),20.,fog=False,fg=1); s.gr=[]
         for i,fn in enumerate(s.grains()):
@@ -151,7 +179,7 @@ class S22(Down):
         for i in range(90):                                                                                                # stuffing of the empty seat
             z=r.uniform(.004,.016); V=r.normal(0,1,(7,3)); V/=np.linalg.norm(V,axis=1)[:,None]; import bmesh; bm=bmesh.new(); [bm.verts.new(q*z*r.uniform(.6,1.3)) for q in V]; bmesh.ops.convex_hull(bm,input=bm.verts); me2=bpy.data.meshes.new('f'); bm.to_mesh(me2); bm.free(); me2.materials.append(fo); o=bpy.data.objects.new('foam',me2); S.s.collection.objects.link(o); o.hide_render=True
             tb=24+r.uniform(0,9); p0=np.array([-.62,-.36+r.normal(0,.07),.95+r.normal(0,.08)]); vv=np.array([-r.uniform(.004,.045),r.normal(0,.014),r.normal(.006,.012)]); w=r.normal(0,.15,3); S.anim(o,lambda f,p0=p0,vv=vv,w=w,tb=tb:(tuple(T(p0+vv*max(f-tb,0))),tuple(w*(f-tb))),0,N); S.vis(o,lambda f,tb=tb:f>=tb,0,N)
-        l=light('AREA',tuple(T((9.,-.5,3.6))),(1.,.045,.014),0,5.,target=tuple(T((0,0,1.)))); l.visible_camera=False; S.power(l,lambda f:5200.*(.25+.75*ease(0,24,f)),0,N); l=light('AREA',tuple(T((5.,-3.,2.))),(.12,.34,1.),0,2.,target=tuple(T((0,0,1.)))); l.visible_camera=False; S.power(l,lambda f:500.*ease(10,34,f),0,N)
+        l=light('AREA',tuple(T((9.,-.5,3.6))),(1.,.045,.014),0,5.,target=tuple(T((0,0,1.)))); l.visible_camera=False; S.power(l,lambda f:5200.*(.25+.75*ease(0,24,f)),0,N); l=light('AREA',tuple(T((5.,-3.,2.))),(.12,.34,1.),0,2.,target=tuple(T((0,0,1.)))); l.visible_camera=False; S.power(l,lambda f:330.*ease(10,34,f),0,N)
         l=light('AREA',tuple(T((-2.2,.5,1.9))),(.4,.55,1.),3.,.6,target=tuple(T((0,0,1.)))); l.visible_camera=False
         for sg in(-1,1): l=light('SPOT',tuple(T((2.4,sg*.6,.66))),(.86,.93,1.),1600.,.1,spot=1.1,target=tuple(T((20.,sg*.8,0.))))
     def fx(s,im,fg,f,ca,cb):
@@ -160,7 +188,7 @@ class S22(Down):
         for i,fn in enumerate(s.grains()): 
             p=np.array(fn(f)); d=np.linalg.norm(p-(s.cm.loc-s.O))
             if p[0]<1.6 and p[0]>-1.0: im=glow(im,s.cm,s.O+p,BLUE if i%5==4 else RED,.10,.8)
-        n=420; tb=18+r.uniform(0,26,n); q=np.maximum(f-tb,0); p0=np.stack([r.uniform(.4,.9,n),r.uniform(-.6,.6,n),r.uniform(.95,1.3,n)],1); vv=np.stack([-r.uniform(.01,.12,n),r.normal(0,.018,n),r.normal(.0,.016,n)],1); P=s.O+p0+vv*q[:,None]; tw=np.clip(np.sin(r.random(n)*6.28+f*r.uniform(.4,1.4,n)),0,1)**4*(q>0); splat(im,P-vv*.25,P+vv*.25,np.where((r.random(n)<.6)[:,None],np.array([1.,.22,.12]),HEAD)*tw[:,None],.0012,ca,cb,gain=7.,minr=.5); return im
+        n=420; tb=18+r.uniform(0,26,n); q=np.maximum(f-tb,0); p0=np.stack([r.uniform(.4,.9,n),r.uniform(-.6,.6,n),r.uniform(.95,1.3,n)],1); vv=np.stack([-r.uniform(.01,.12,n),r.normal(0,.018,n),r.normal(.0,.016,n)],1); P=s.O+p0+vv*q[:,None]; tw=np.clip(np.sin(r.random(n)*6.28+f*r.uniform(.4,1.4,n)),0,1)**4*(q>0)*np.clip((np.linalg.norm(P-s.cm.loc,axis=1)-.45)/.5,0,1); splat(im,P-vv*.16,P+vv*.16,np.where((r.random(n)<.6)[:,None],np.array([1.,.22,.12]),HEAD)*tw[:,None],.0007,ca,cb,gain=6.,minr=.5); return im
     def finishk(s,f): return dict(exp=1.5,bloom=.18,contrast=1.10)
 def chunks(S,s):
     """the car comes apart along its own seams"""
