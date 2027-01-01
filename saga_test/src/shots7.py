@@ -19,12 +19,12 @@ def rampsmear(r,cam,im=None):
 def hingemask(cam,flat=True):
     """which road pixels belong to the flat road, which to the raised leaf"""
     X,Y,d,D=WX.ground(cam,0.); m=((X<-75.)&(D[...,2]<-1e-4)).astype(np.float64); return m if flat else 1-m
-def puff(t,life,R,c,seed,n=5,rise=.10,spread=.55,dens=1.,hot=1.,scale=1.):
+def puff(t,life,R,c,seed,n=5,rise=.10,spread=.55,dens=1.,hot=1.,scale=1.,cool=2.3):
     """one explosion, t frames after ignition: list of puffs"""
     if t<0 or t>life: return []
     r=RNG(seed); q=t/life; g=1-math.exp(-t/5.); o=[]
     for i in range(n):
-        d=r.normal(0,1,3); d[2]=abs(d[2])*.8; d/=np.linalg.norm(d); o.append((np.array(c)+d*R*spread*g*(1+.5*q)+np.array([0,0,rise*t*r.uniform(.6,1.3)]),R*scale*(.38+.62*g)*(.45+.65*r.random())*(1+.35*q),max(1.35*hot*math.exp(-q*2.3)*(1 if t>1 else 1.4)-.12*r.random(),0.),dens*(1-q)**.7,r.random()*90,t*.03))
+        d=r.normal(0,1,3); d[2]=abs(d[2])*.8; d/=np.linalg.norm(d); o.append((np.array(c)+d*R*spread*g*(1+.5*q)+np.array([0,0,rise*t*r.uniform(.6,1.3)]),R*scale*(.38+.62*g)*(.45+.65*r.random())*(1+.35*q),max(1.35*hot*math.exp(-q*cool)*(1 if t>1 else 1.4)-.12*r.random(),0.),dens*(1-q)**.7,r.random()*90,t*.03))
     return o
 def draw(im,cam,L,mask=None,**k):
     if not L: return im
@@ -46,10 +46,12 @@ class S24(Wide):
             return k
         lit=np.zeros_like(im); rf=np.zeros_like(im); L=[];Lm=[]; g=0
         for i,(t0,x,y) in enumerate(s.EX):
-            t=f-t0; L+=puff(t,50,8.6,(x,y,7.5),i+3,n=10,rise=.15,spread=.80,scale=.62); e=flash(t)
-            if e>.01: lit=glow(lit,s.cm,np.array([x,y,9.]),ORANGE,15.,.95*e); lit=glow(lit,s.cm,np.array([x,y,9.]),ORANGE*np.array([1,1.4,2.]),4.,3.*e); rf=glow(rf,s.cm,np.array([[x,y,-69.]]),ORANGE,11.,5.*e)
+            t=f-t0; E_=puff(t,50,8.6,(x,y,7.5),i+3,n=13,rise=.15,spread=.95,scale=.50,dens=2.6,hot=.92); L+=E_; Lm.append(E_); e=flash(t)
+            if e>.01: lit=glow(lit,s.cm,np.array([x,y,9.]),ORANGE,15.,.55*e); lit=glow(lit,s.cm,np.array([x,y,9.]),ORANGE*np.array([1,1.4,2.]),3.,1.5*e*math.exp(-max(t,0)/3.)); rf=glow(rf,s.cm,np.array([[x,y,-69.]]),ORANGE,11.,5.*e)
         d=s.body(im,fg,f,ca,cb,usel(-205.)+s.W*f,.30,gain=2.5,on=on,k=.10); fr=np.zeros_like(im); T=np.ones_like(im); 
-        im=draw(im,s.cm,L,mask=m,steps=30,octv=4,gain=1.1,st=2); im=im+d+lit*(m*.8+.2)[...,None]; im=s.spin(im,f,None,1.2,rays=False)
+        
+        for E_ in Lm: im=draw(im,s.cm,E_,mask=m,steps=40,octv=5,gain=.95,st=1,frq=1.75,amb=(.030,.014,.018))
+        im=im+d+lit*(m*.8+.2)[...,None]; im=s.spin(im,f,None,1.2,rays=False)
         L2=[(np.array([c[0],c[1],-60-c[2]]),R,H,D,S_,Z) for c,R,H,D,S_,Z in L]; draw(fr,s.cm,L2,steps=16,octv=3,gain=1.5,st=4); 
         for i in range(14): c=np.array([-440+i*27.+2.*f*0,(-6+4*(i%4)),.8]); 
         gm=ground_mask(s.cm,fg)*(1-fg); r_=WX.reflect(s.refl,s.cm,f/24.,gm,slope=.06,k=1.6); l=np.clip(r_[...,:1]*2.2,0,.5); return im*(1-l)+r_*np.array([1.1,.40,.42])+r_.min(-1,keepdims=True)*np.array([0,.3,.9])+WX.reflect(fr+rf,s.cm,f/24.,gm,slope=.06,k=1.6)
@@ -244,13 +246,15 @@ class S23(Down):
             return k
         o=s.drg(im,fg,f,ca,cb,jaw=.2,gain=1.0,inner=.50,on=on); im=im+o*.75
         L=[]; far=[]
-        for i,(x,y,t0) in enumerate(s.NX): far+=puff(f-t0,60,4.6+.5*(i%3),(x,y,2.6),i+31,n=7,rise=.06,spread=.85,scale=.8)
-        lz=s.lift(min(f,ex+4))[0]; near=puff(f-ex,64,3.5,s.A+np.array([-.05*max(f-hit,0),.3,1.+lz]),9,n=10,rise=.055,spread=.80,scale=.66)
+        for i,(x,y,t0) in enumerate(s.NX): far.append(puff(f-t0,60,4.6+.5*(i%3),(x,y,2.6),i+31,n=15,rise=.06,spread=1.0,scale=.52,dens=2.3,hot=.90,cool=3.3))
+        lz=s.lift(min(f,ex+4))[0]; near=puff(f-ex,64,3.5,s.A+np.array([-.05*max(f-hit,0),.3,1.+lz]),9,n=22,rise=.055,spread=1.02,scale=.44,dens=2.4,hot=.92,cool=3.3)
         if op-7<=f<ex+2: e=ease(op-7,ex,f); im=glow(im,s.cm,s.A+np.array([-.05*max(f-hit,0),0,.8+lz]),ORANGE,.7+.8*e,1.5*e); im=glow(im,s.cm,s.A+np.array([-.05*max(f-hit,0),0,.8+lz]),ORANGE*np.array([1.,1.35,2.]),.22+.25*e,2.6*e)          # the glow inside the seams
-        X,Y,_,D_=WX.ground(s.cm,0.); gr=(D_[...,2]<-1e-4); car_=np.clip((fg-.93)/.05,0,1); mk=lambda x0:cv2.GaussianBlur(1.-(gr&(X<x0)).astype(np.float32),(0,0),5.).astype(np.float64); im=draw(im,s.cm,far,mask=mk(-105.)*(1-car_*.7),steps=26,octv=4,st=3); im=draw(im,s.cm,near,steps=40,octv=5,st=2,mask=mk(-117.)*(1-car_*(.75 if f<ex+3 else .35))); 
+        X,Y,_,D_=WX.ground(s.cm,0.); gr=(D_[...,2]<-1e-4); car_=np.clip((fg-.93)/.05,0,1); mk=lambda x0:cv2.GaussianBlur(1.-(gr&(X<x0)).astype(np.float32),(0,0),5.).astype(np.float64); sm=(.034,.014,.017); fm_=mk(-105.)*(1-car_*.7)
+        for E_ in far: im=draw(im,s.cm,E_,mask=fm_,steps=34,octv=5,st=2,frq=1.8,gain=.85,amb=sm)
+        im=draw(im,s.cm,near,steps=52,octv=5,st=2,frq=1.75,gain=.85,amb=sm,mask=mk(-117.)*(1-car_*(.75 if f<ex+3 else .35))); 
         for p,t0,R in [(s.A+np.array([0,0,1.4+lz]),ex,2.6)]+[(np.array([x,y,2.8]),t0,3.6) for x,y,t0 in s.NX]:
             e=flash(f-t0)
-            if e>.02: im=glow(im,s.cm,p,ORANGE,R*2.4,.20*e); im=glow(im,s.cm,p,ORANGE*np.array([1.,1.5,2.4]),R*.6,1.0*e)
+            if e>.02: im=glow(im,s.cm,p,ORANGE,R*2.4,.13*e); im=glow(im,s.cm,p,ORANGE*np.array([1.,1.5,2.4]),R*.5,.55*e*math.exp(-max(f-t0,0)/4.))
         # grains: a storm at the height of the car, streaking at us
         r=RNG(2); n=2600; W=80.; x=-142.+((r.random(n)*W-s.spd*1.15*f)%W); y=r.uniform(-12.,12.,n); z=.25+8.5*r.random(n)**1.5; P=np.stack([x,y,z],1); V=np.array([-s.spd*1.15*.5,0,0]); d=np.linalg.norm(P-s.cm.loc,axis=1); incar=(np.abs(P[:,0]-s.A[0])<2.4)&(np.abs(P[:,1]-s.A[1])<1.)&(z<1.4+lz); c=np.where((r.random(n)<.14)[:,None],BLUE,np.where((r.random(n)<.4)[:,None],HOT,RED))*(r.uniform(.3,1.,n)*np.clip(d/7.,.0,1.)*(~incar))[:,None]; fr=x<s.A[0]-2.4; ly=np.zeros_like(im); splat(ly,P[~fr],P[~fr]+V,c[~fr],.05,ca,cb,mask=m,gain=1.5,minr=.55); splat(ly,P[fr],P[fr]+V,c[fr],.05,ca,cb,gain=1.5,minr=.55); im=im+ly
         # sparks: where they enter and where they leave
@@ -334,11 +338,13 @@ class S26(Span):
             if t<0: continue
             p=s.dp(d,f); v=p-s.dp(d,f-1); R=d[3]
             if p[2]>-30.:
-                K+=[(p-v*1.7*j+np.array([0,0,.08*j]),R*(1.-.12*j)*.85,1.30-.22*j,1.1,d[4]+j*2.,f*.06) for j in range(5)]; ly=glow(ly,cm,p,ORANGE,R*3.6,.26); r=glow(r,cm,WX.mirror(p[None]),ORANGE,R*3.,4.0); g=RNG(int(d[4]*100)); n=60; a=g.uniform(0,30,n); e=np.array([s.dp(d,f-u) for u in a]); e=e+g.normal(0,.10,(n,3))*a[:,None]; ly=splat(ly,e-v*h,e+v*h,np.array([1.,.40,.09])[None]*np.exp(-a/12.)[:,None],.07,ca,cb,gain=5.,minr=.6)
+                g=RNG(int(d[4]*50)); w=g.normal(0,.20,(20,3))*R; E_=[(p-v*.42*j+w[j]*(.4+.12*j)+np.array([0,0,.02*j*j]),R*(.62+.25*math.sin(j*1.9+d[4]))*(1.-.030*j)*(.75+.05*min(j,8)),max(1.15-.115*j,0.),2.2*(1-.042*j),d[4]+j*.31,f*.06) for j in range(20)]; K.append(E_); ly=glow(ly,cm,p,ORANGE,R*3.6,.26); r=glow(r,cm,WX.mirror(p[None]),ORANGE,R*3.,4.0); g=RNG(int(d[4]*100)); n=60; a=g.uniform(0,30,n); e=np.array([s.dp(d,f-u) for u in a]); e=e+g.normal(0,.10,(n,3))*a[:,None]; ly=splat(ly,e-v*h,e+v*h,np.array([1.,.40,.09])[None]*np.exp(-a/12.)[:,None],.07,ca,cb,gain=5.,minr=.6)
             else:
                 te=f-(d[0]+(d[2][2]+math.sqrt(d[2][2]**2+4*.0085*(d[1][2]+30)))/(2*.0085))
-                if 0<=te<30: c=s.dp(d,f-te); c[2]=-30.; g=RNG(int(d[4]*77)); n=700; an=g.random(n)*6.283; u=np.abs(g.normal(0,.10,n))*R**.5; vz=g.uniform(.05,.62,n)*R**.5*np.exp(-(u/.16)**2); q=lambda te:c+np.stack([np.cos(an)*u*te,np.sin(an)*u*te,np.maximum(vz*te-.0085*te*te,0)],1); ly=splat(ly,q(te-.5),q(te+.5),(np.array([.60,.62,.70])*.35+ORANGE*.30)[None]*math.exp(-te/9.)*g.uniform(.2,1.,n)[:,None],.10,ca,cb,gain=1.1,minr=.42); ly=glow(ly,cm,c+np.array([0,0,2.+.12*te]),np.array([.55,.42,.40]),2.2+.22*te,.10*math.exp(-te/12.)); r=glow(r,cm,c[None],ORANGE,3.,2.*math.exp(-te/5.))
-        ly=draw(ly,cm,L,steps=20,octv=4,st=3,gain=.8); ly=draw(ly,cm,K,steps=18,octv=4,st=2,gain=1.3); ly=glow(ly,cm,np.array([-20.,-4.,34.]),ORANGE,22.,.30+.04*math.sin(f*.9)); X,Y,dd,D_=WX.ground(cm); wm=(D_[...,2]<-1e-3).astype(np.float64); ly=ly+WX.reflect(r,cm,f/24.,wm,slope=.07,k=1.8)
+                if 0<=te<30: c=s.dp(d,f-te); c[2]=-30.; g=RNG(int(d[4]*77)); n=700; an=g.random(n)*6.283; u=np.abs(g.normal(0,.10,n))*R**.5; u=u+.035*g.random(n)*R**.5; vz=g.uniform(.03,.50,n)**1.0*g.uniform(.3,1.,n)*R**.5*np.exp(-(u/.34)**2); q=lambda te:c+np.stack([np.cos(an)*u*te,np.sin(an)*u*te,np.maximum(vz*te-.0085*te*te,0)],1); ly=splat(ly,q(te-.5),q(te+.5),(np.array([.60,.62,.70])*.35+ORANGE*.30)[None]*math.exp(-te/9.)*g.uniform(.2,1.,n)[:,None],.07,ca,cb,gain=.62,minr=.42); ly=glow(ly,cm,c+np.array([0,0,2.+.12*te]),np.array([.55,.42,.40]),2.2+.22*te,.10*math.exp(-te/12.)); r=glow(r,cm,c[None],ORANGE,3.,2.*math.exp(-te/5.))
+        ly=draw(ly,cm,L,steps=20,octv=4,st=3,gain=.8); 
+        for E_ in K: ly=draw(ly,cm,E_,steps=30,octv=5,st=2,frq=1.7,gain=1.05,amb=(.026,.016,.018))
+        ly=glow(ly,cm,np.array([-20.,-4.,34.]),ORANGE,22.,.30+.04*math.sin(f*.9)); X,Y,dd,D_=WX.ground(cm); wm=(D_[...,2]<-1e-3).astype(np.float64); ly=ly+WX.reflect(r,cm,f/24.,wm,slope=.07,k=1.8)
         if bl>1.2: k=np.zeros((2*int(bl)+3,)*2,np.float32); q=k.shape[0]//2; yy,xx=np.mgrid[-q:q+1,-q:q+1]; k[(xx*1.6)**2+yy**2<=bl*bl]=1; k/=k.sum(); ly=cv2.filter2D(ly.astype(np.float32),-1,k).astype(np.float64)       # same lens blur as the plate
         im=im+ly*m[...,None]; im=im+air(ly,cm,.05,40.)*(m*.5+.5)[...,None]; im=glow(im,cm,s.B(f,(.93,0,.86)),HEAD,.12,.7); return s.spin(im,f,m,1.,idx=(4,5,6,7,10,11),rays=False)
     def finishk(s,f): return dict(exp=1.45,bloom=.18,contrast=1.10)
